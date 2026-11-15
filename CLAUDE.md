@@ -40,8 +40,8 @@ Apps are developed on the MacBook and run on voyager. There is no CI/CD for thes
 1. Build and test locally on the MacBook.
 2. Commit and push to GitHub (`chasemccoy/<repo>`).
 3. `ssh voyager`, then in `~/Repositories/<repo>`: `git pull`.
-4. `pnpm install` if dependencies changed.
-5. `pm2 restart <name>`.
+4. If dependencies changed, install them with the repo's own package manager: `pnpm install`, or `npm ci` where the repo has a `package-lock.json` (voyager-api does).
+5. `pm2 restart <name>` — plain. **Never add `--update-env` from an SSH session:** for entries without an `env.PATH` in the ecosystem file (voyager-api, launchpad, most older ones), it swaps in the SSH shell's PATH, which lacks `~/Library/pnpm`, and the app dies with `pnpm: command not found`. For `tsx --watch` apps, `pm2 stop <name>` before installing avoids a crash loop while `node_modules` is rewritten.
 
 ### Voyager's stack
 
