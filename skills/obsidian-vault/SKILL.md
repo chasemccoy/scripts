@@ -1,6 +1,6 @@
 ---
 name: obsidian-vault
-description: Manage Obsidian vault Markdown notes with frontmatter and wikilinks. Use when user asks to create, edit, delete, or organize Obsidian notes (excluding log entries, which are handled by the log skill).
+description: Manage Obsidian vault Markdown notes with frontmatter and wikilinks. Use when user asks to create, edit, delete, or organize Obsidian notes, or to add items to one of their lists (films, albums, meals, …) (excluding log entries, which are handled by the log skill).
 version: 2.1.0
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash
 ---
@@ -260,6 +260,26 @@ Pattern: vault_path + optional_subfolder + filename.md
 1. **Read** the note first (via `obsidian read file="Note Name"` or Read tool)
 2. **Edit** with `old_string`/`new_string`, or use `obsidian append` / `obsidian prepend` for additions
 3. Preserve frontmatter unless asked to modify
+
+### List notes
+
+A **list note** is any note whose frontmatter `tags` include `lists` (`tags: [lists]`, or a YAML `- lists` item): Films, TV shows, Albums, Meals, Wishlist, and so on. **Add to them with `logbook`, never by hand or with `obsidian append`.** It's the shared implementation Daybook and voyager-api use, and it writes atomically without clobbering an edit in progress.
+
+```bash
+logbook lists                                    # every list note, with item counts
+logbook list show films                          # a list's contents
+logbook list add films --dedupe "Spirited Away"  # append; skip it if it's already there
+logbook list add meals --dedupe <<'EOF'
+Lasagna
+Tacos
+EOF
+```
+
+- List names are file names without `.md`, matched case-insensitively ("tv shows" finds `TV shows.md`). An unknown name fails; it never creates a note.
+- Each non-blank line becomes one item. Markers and indentation in your text are stripped, so don't add `- `.
+- Items go at the **end** of the note, with the marker the list already uses (`- `, `* `, or the next number). In a list with `##` sections (Meals, Goods and wares), that's the **last** section. If the item belongs in another section, use the Edit tool instead.
+- Always pass `--dedupe` unless the user wants a duplicate. It skips items whose visible text already matches a top-level item, ignoring case and spacing, so "the shining" matches `- The Shining` and "Larry David" matches `- [[Larry David]]`.
+- To reorder, edit, or remove items, use the Edit tool.
 
 ### Deleting notes
 
