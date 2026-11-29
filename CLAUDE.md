@@ -17,11 +17,11 @@ Two macOS machines, and this file is the same on both: each one's `~/.claude/CLA
 
 ### MacBook Air (user `chase`, `~` = `/Users/chase`)
 
-The daily driver and the only place development happens. All repos, writing, notes, and agent work live here. Nothing is authored directly on voyager.
+The daily driver and where most development happens. Writing, notes, and most repos and agent work live here. It isn't the only place code is written: some projects are authored directly on voyager (see below).
 
 ### Voyager — Mac mini (user `voyager`, `~` = `/Users/voyager`)
 
-Always-on home server. Runs the personal apps, holds their production data, and hosts background services. Some agents run here too (the Faulkner chat service, familiar). From the MacBook, reach it with:
+Always-on home server. Runs the personal apps, holds their production data, and hosts background services. Some agents run here too (the Faulkner chat service, familiar). It's also a development machine: Claude Code sessions are started directly on voyager, and some projects are built there in `~/Repositories/<repo>` against its own Tailscale / pm2 / Caddy stack rather than on the MacBook. From the MacBook, reach it with:
 
 ```bash
 ssh voyager
@@ -30,18 +30,33 @@ ssh voyager
 - Configured in `~/.ssh/config` (`Host voyager` → `HostName voyager`, `User voyager`), resolved via Tailscale MagicDNS.
 - **The same command works at home and away** — Tailscale handles it either way, taking a direct LAN path at home (`192.168.86.38`) and relaying when remote. There is no separate "local" vs "remote" procedure; don't reach for `.local` addresses or LAN IPs.
 - Tailnet IP: `100.127.164.4`. Tailnet name: `voyager.tail9000e.ts.net`.
-- Voyager's copy of this file and the skills is its checkout of the `scripts` repo, so it's only as current as its last `git pull` there; edits made on the MacBook reach it once they're pushed and pulled.
+- Voyager's copy of this file and the skills is its checkout of the `scripts` repo, so it's only as current as its last `git pull` there; edits made on the MacBook reach it once they're pushed and pulled. The same holds in reverse: edits made on voyager reach the MacBook only once they're pushed from voyager and pulled there.
 - On voyager itself, skip `ssh voyager`: run the command directly. Don't assume a skill's app or data is there just because the skill is: check (Arc, for one, is only on the MacBook).
 
 ## Deploying to voyager
 
-Apps are developed on the MacBook and run on voyager. There is no CI/CD for these — deploys are manual and pull-based:
+Every app runs on voyager, but where it's developed varies: most are developed on the MacBook, and some are authored directly on voyager. Check which you're dealing with before assuming a flow. There is no CI/CD for either — deploys are manual.
+
+### Apps developed on the MacBook
+
+Pull-based:
 
 1. Build and test locally on the MacBook.
 2. Commit and push to GitHub (`chasemccoy/<repo>`).
 3. `ssh voyager`, then in `~/Repositories/<repo>`: `git pull`.
 4. If dependencies changed, install them with the repo's own package manager: `pnpm install`, or `npm ci` where the repo has a `package-lock.json` (voyager-api does).
 5. `pm2 restart <name>` — plain. **Never add `--update-env` from an SSH session:** for entries without an `env.PATH` in the ecosystem file (voyager-api, launchpad, most older ones), it swaps in the SSH shell's PATH, which lacks `~/Library/pnpm`, and the app dies with `pnpm: command not found`. For `tsx --watch` apps, `pm2 stop <name>` before installing avoids a crash loop while `node_modules` is rewritten.
+
+### Projects authored on voyager
+
+The working copy in `~/Repositories/<repo>` on voyager is both the source and the running app, so there is no pull step:
+
+1. Edit in `~/Repositories/<repo>` on voyager.
+2. If dependencies changed, install them with the repo's own package manager, as above.
+3. `pm2 restart <name>` — plain, same `--update-env` caveat. Apps on a watcher (`tsx --watch`, `vite`) pick up most edits without a restart.
+4. Still commit and push to GitHub (`chasemccoy/<repo>`), so the work is backed up and the MacBook can pull it.
+
+A new project also needs its ecosystem entry, Caddyfile block, and a `pm2 save` (see below). Those two config files live in the dotfiles repo, so commit and push that from voyager too.
 
 ### Voyager's stack
 
@@ -75,9 +90,9 @@ Notes on reading them:
 
 ### Things to know before touching voyager
 
-- **Apps run in dev mode under pm2**, not as production builds — `pnpm run dev`, `vite --host`, `wrangler dev`. The `deploy:prod` (trailmix) and `deploy` (concierge) scripts are really "build the app, then run preview + backend concurrently." A `git pull` plus `pm2 restart` is the whole deploy; there's no build artifact to ship.
-- **Production data lives only on voyager.** SQLite files sit inside the repo directories (`~/Repositories/enchiridion/enchiridion.db` is ~41MB) and are gitignored. Local clones have their own empty or stale copies — never treat a local DB as authoritative. Follow the existing rule about not writing to live app databases: copy first, inspect the copy. Enchiridion backups land in `~/enchiridion-backups` on voyager.
-- **Secrets are per-app `.env` files on voyager**, not in git. A fresh local clone won't have them.
+- **Apps run in dev mode under pm2**, not as production builds — `pnpm run dev`, `vite --host`, `wrangler dev`. The `deploy:prod` (trailmix) and `deploy` (concierge) scripts are really "build the app, then run preview + backend concurrently." A `git pull` (for apps developed on the MacBook) plus `pm2 restart` is the whole deploy; there's no build artifact to ship.
+- **Production data lives only on voyager.** SQLite files sit inside the repo directories (`~/Repositories/enchiridion/enchiridion.db` is ~41MB) and are gitignored. Clones on the MacBook have their own empty or stale copies — never treat a MacBook DB as authoritative. On voyager the DB in the repo directory is the live one, including for projects authored there, so developing on voyager means working next to production data. Follow the existing rule about not writing to live app databases: copy first, inspect the copy. Enchiridion backups land in `~/enchiridion-backups` on voyager.
+- **Secrets are per-app `.env` files on voyager**, not in git. A fresh clone on the MacBook won't have them.
 - `pm2 list` is an accurate health check — every entry, including `caddy`, should read `online`. Anything else is genuinely down, and its hostname will return 502 through Caddy. `pm2 logs <name> --err --lines 20 --nostream` shows why. A common cause is missing dependencies after a pull — the start script can't find `tsx` or `vite` — fixed with `pnpm install` in the app's `cwd`.
 
 ## Public vs private hosting
@@ -87,7 +102,7 @@ Two separate paths — deploying to voyager is not what makes the public sites l
 - **Public sites deploy to Netlify from GitHub.** `chsmc.org` (the blog, `~/Repositories/www`, Astro) and `lab.chsmc.org` (`~/Repositories/lab`, SvelteKit, proxied through Cloudflare) both build on Netlify via their `netlify.toml`. Voyager also runs dev copies of these; those are previews, not production.
 - **Personal apps run on voyager**, tailnet-only, at `*.chsmc.tools`.
 - **`~/Repositories/api` is a Cloudflare Worker**, published with `wrangler deploy`. The copy on voyager is just `wrangler dev`.
-- Repos in `~/Repositories` are a superset of what's on voyager; most are local-only with no deploy target. To see which ones actually ship, compare against `ssh voyager 'ls ~/Repositories'`, or read the ecosystem config for the deployed set and each repo's `netlify.toml` / `wrangler.toml` for the hosted set.
+- Repos in the MacBook's `~/Repositories` are mostly a superset of what's on voyager, and most of them are local-only with no deploy target. The exception is a project authored on voyager, which may not be cloned on the MacBook at all. To see which ones actually ship, compare against `ssh voyager 'ls ~/Repositories'`, or read the ecosystem config for the deployed set and each repo's `netlify.toml` / `wrangler.toml` for the hosted set.
 
 ## Directory structure
 
