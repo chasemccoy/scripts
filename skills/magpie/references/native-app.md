@@ -49,6 +49,20 @@ main screens need the whole-screen route: say so and wait (see SKILL.md, section
 - **Check the theme against pixels before writing prose about it.** Sample with `magpie pixels … --at x,y` at
   points you have confirmed are inside the surface (not a scroller, not a margin).
 
+## What the second sitting taught
+
+- **Bring the app forward with `open_application`** once the screen is yours. A click on its window did not
+  activate it; `open_application` did.
+- **A whole-screen zoom shows glass as he sees it**, including the desktop coming through the chrome. Over a dark
+  desktop a light window reads several levels darker than the window-only capture. Record both and say which.
+- **Clicks on pop-up buttons and right-clicks may do nothing** under full-screen control. Prefer a setting's CLI
+  action; if a setting can only be changed through a pop-up and the click fails twice, stop trying and say that
+  the other scheme was not captured.
+- **Recreate sample content from a file** (`sources/how/content.json` for Things) so a second sitting starts in
+  seconds, and remove it every time a sitting ends, even one that could not go ahead.
+- **Write the own facet's new claims from the new captures straight away** (`add` in `sources/how/own.mjs`), and
+  run `magpie audit all` after any change to the Folio.
+
 ## Sequence
 
 1. **Bundle first.** `ls` the app's `Contents/Resources` and nested bundles for JSON, plists, asset catalogs
