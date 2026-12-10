@@ -129,34 +129,12 @@ Two separate paths — deploying to voyager is not what makes the public sites l
 - You MUST read the skill instructions and then take action using the appropriate tools (Bash, Read, Edit, etc.)
 - Skills are reference documents that tell you HOW to do something - you still need to DO it
 
-### Available skills
-
-- **Agent Sessions Skill**: `~/Repositories/scripts/skills/agent-sessions` - Manage persistent session logs and memories for AI agents in `~/Notes/Agents/`. Use when you need to save work context across conversations, resume from previous sessions, or maintain long-term memory. 
-- **Apple Notes Skill**: `~/Repositories/scripts/skills/apple-notes`
-- **Artifacts Skill**: `~/Repositories/scripts/skills/artifacts` - Save, update, and find agent-made HTML artifacts (prototypes, tools, reports, explainers, visualizations) with the `artifacts` CLI. Each artifact is a folder in `~/Repositories/artifacts/library`, browsable at artifacts.chsmc.tools. Use when the user asks to save or find something an agent made, or when you finish a standalone HTML page made for Chase.
-- **Archive Webpage Skill**: `~/Repositories/scripts/skills/archive-webpage` - Archive a webpage as a self-contained, de-junked offline folder using the amber tool. Use when user asks to save, archive, snapshot, or make an offline copy of a webpage or URL. Archives live in `~/Documents/Archives`; `amber-voyager <url>` archives onto voyager instead (served at archive.chsmc.tools).
-- **Blogging Skill**: `~/Repositories/scripts/skills/blogging`
-- **Calendar Skill**: `~/Repositories/scripts/skills/calendar` - Access and manage macOS Calendar events. Use when user asks about calendar events, schedule, upcoming meetings, or wants to create new events.
-- **Design Lab Skill**: `~/Repositories/scripts/skills/design-lab` - Explore a UI design by generating visual variants on a live scratch page, polishing them in Chrome, and converging on the user's in-browser pick. User-invoked only (`/design-lab`).
-- **Lab Skill**: `~/Repositories/scripts/skills/lab`
-- **iOS Ship Skill**: `~/Repositories/scripts/skills/ios-ship` - Build any iOS app on voyager, signed with the paid team, and get an install link for the iPhone (`ios-ship build <repo> --ref <branch>`). Builds install over the existing app and keep its data. History at builds.chsmc.tools.
-- **Enchiridion Skill**: `~/Repositories/scripts/skills/enchiridion` - ALWAYS use this skill when user asks to search, create, update, link, or query records in Enchiridion. Drives the `ench` CLI (a stdio interface installed globally on PATH). Enchiridion is a knowledge repository for long-term storage of links, references, sources, and research. Records can be artifacts, entities, or concepts, linked via predicates.
-- **Magpie Skill**: `~/Repositories/scripts/skills/magpie` - Add or revise a reference in Magpie, the lookbook of software aesthetics (`~/Repositories/magpie` on voyager, magpie.chsmc.tools). Use whenever the user asks to add, capture, recapture or dissect an app or site as a reference, or says a reference's page or captures have problems. Covers the capture route, what to settle up front, the quality gates and the report.
-- **Obsidian Vault Skill**: `~/Repositories/scripts/skills/obsidian-vault` - Create, edit, organize notes in `~/Notes`. Supports frontmatter, wikilinks, and arrowhead CLI for search. Use for permanent notes, projects, clippings, and writing.
-- **Log Skill**: `~/Repositories/scripts/skills/log` - Manage `~/Notes/Log.md` only. Use for daily log entries (brief list items under date headings). Add entries with the `logbook` CLI (`logbook add`, `logbook today`, `logbook show`), never by hand-editing. Always use this skill for log operations, not the obsidian-vault skill.
-- **Optimize Video Skill**: `~/Repositories/scripts/skills/optimize-video` - Optimize videos for web playback using FFmpeg. Converts videos to H.264/AAC format with efficient compression and fast-start capability. Use when user asks to optimize, compress, or convert videos for web use.
-- **Arc Browser Skill**: `~/Repositories/scripts/skills/arc-browser` - Access Arc browser tabs with hierarchical folder structure. Use when user asks to list, search, or analyze their open Arc tabs. Returns tabs organized by space with full folder hierarchy, pinned status, and nested folder support. Can retrieve all spaces or specific spaces, search by keyword across all folders, or filter by domain.
-- **Twitter Skill**: `~/Repositories/scripts/skills/twitter` - Fetch tweet content from Twitter/X URLs. Use when user asks to access, fetch, or get information from tweets. Works without API keys via syndication endpoint.
-- **Todo-list Skill**: `~/Repositories/scripts/skills/todo-list` - Manage tasks and projects in Things. Use when user asks to add, find, search, or list tasks, projects, areas, or tags. When user mentions a todo offhand in conversation, add it to Things inbox.
-	- When the user asks to save a blog post idea, save to the Blog posts project in Things. Don’t add a prefix such as “Blog post:” to the task title.
-- **Weekly Sweep Skill**: `~/Repositories/scripts/skills/weekly-sweep` - Run the weekly maintenance sweep: triage Arc tabs into Readwise Reader, propose Things inbox filing, run ench sync, and produce the weekly review digest at `~/Notes/Weekly review.md`. Runs automatically Sundays 7am via scheduled task; use when user asks to run the sweep or prep their weekly review.
-- **YouTube Transcript Skill**: `~/Repositories/scripts/skills/youtube-transcript` - Extract transcripts from YouTube videos. Use when user asks for a transcript, subtitles, or captions of a YouTube video and provides a YouTube URL.
-
 ## Usage notes
 
 - You are a general purpose assistant, not limited to coding
 - You can write code to help with various tasks. Prefer bash and Node scripts over Python or other languages.
 - When user mentions a task or todo offhand in conversation (e.g., "I need to...", "remind me to...", "I should..."), add it to Things inbox using the Things skill.
+- When the user asks to save a blog post idea, save it to the Blog posts project in Things, without a prefix such as "Blog post:" in the title.
 - When agents need to write markdown files to tmp directories, use the agent-sessions skill instead.
 
 ## Writing style
