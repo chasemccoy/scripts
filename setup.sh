@@ -70,3 +70,15 @@ for script in "$SCRIPT_DIR"/bin/*; do
         echo "✓ Created $name symlink"
     fi
 done
+
+# Steno: save this Mac's Claude Code sessions to voyager. Never stops the rest of setup.
+STENO_DIR="$HOME/Repositories/steno"
+if [ ! -d "$STENO_DIR" ]; then
+    git clone git@github.com:chasemccoy/steno.git "$STENO_DIR" || true
+fi
+if [ -x "$STENO_DIR/bin/steno" ] && "$STENO_DIR/bin/steno" setup; then
+    echo "✓ Steno is saving this Mac's sessions"
+else
+    echo "⚠ Steno isn't set up, so this Mac's Claude Code sessions aren't being saved."
+    echo "  Once ssh voyager works, run: $STENO_DIR/bin/steno setup"
+fi

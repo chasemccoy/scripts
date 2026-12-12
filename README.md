@@ -23,7 +23,7 @@ This creates:
 - `~/.claude/CLAUDE.md` → `~/Repositories/scripts/CLAUDE.md`
 - `~/.claude/skills/` → `~/Repositories/scripts/skills/`
 
-Existing files are backed up automatically.
+Existing files are backed up automatically. It also links the scripts in `bin/` and sets up [Steno](https://github.com/chasemccoy/steno), so a new Mac's sessions are saved from the start.
 
 ## Claude configuration
 
@@ -49,6 +49,7 @@ Skills extend agent capabilities with specialized workflows and tool integration
 
 - **[Obsidian Vault](./skills/obsidian-vault/)** - Comprehensive note management with frontmatter, wikilinks, semantic search via arrowhead CLI.
 - **[Enchiridion](./skills/enchiridion/)** - SQLite-based knowledge repository for links, references, and research with linked records.
+- **[Steno](./skills/steno/)** - Search every past Claude Code session, from all machines.
 - **[Apple Notes](./skills/apple-notes/)** - Interact with macOS Notes via AppleScript for search, creation, and editing.
 
 #### ✅ Tasks and scheduling 
