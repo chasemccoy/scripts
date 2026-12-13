@@ -1,0 +1,69 @@
+import test from 'node:test'
+import { splitPage } from './web.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
+import { readMessage, emlFrom, place } from './mail.mjs'
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'collections-'))
+
+test('invisible hyphens and odd spaces are removed', () => assert.equal(cleanText('capa­bil­ity — the end'), 'capability—the end'))
+test('dates keep the precision they came with', () => {
+  assert.equal(parseDate('October 25, 2021'), '2021-10-25')
+  assert.equal(parseDate('Sent: July 2026'), '2026-07')
+  assert.equal(parseDate('November  3, 2003'), '2003-11-03')
+  assert.equal(parseDate('Maybe someday'), null)
+})
+test('tracking is stripped from links, the rest of the address is kept', () => {
+  assert.equal(stripTracking('https://a.com/?utm_source=x'), 'https://a.com/')
+  assert.equal(stripTracking('https://a.com/b?id=1&utm_source=x#c'), 'https://a.com/b?id=1#c')
+  assert.equal(stripTracking('https://a.com/b?utm_source=x&id=1'), 'https://a.com/b?id=1')
+})
+test('www, trailing slashes and index.html make no difference to an address', () => assert.equal(urlKey('https://www.a.com/b/'), urlKey('http://a.com/b/index.html')))
+test('mailing-list links are never requested', async () => {
+  for (const u of ['https://x.us1.list-manage.com/track/open.php?u=1', 'https://buttondown.com/unsubscribe/1', 'https://buttondown-0000.com/o/abc/', 'https://buttondown.com/w/confirm-subscription/1']) {
+    assert.ok(isListMachinery(u)); assert.equal(await new Assets(tmp()).add(u), null)
+  }
+  const out = await makeViewable('<p>Hi</p><img src="https://x.list-manage.com/track/open.php"><a href="https://buttondown.com/unsubscribe/1">bye</a><script>x()</script>', 'https://a.com/', 'items/a/b', new Assets(tmp()))
+  assert.doesNotMatch(out, /list-manage|unsubscribe|script/)
+})
+test('a copy is recognised by how much text it shares', () => {
+  const a = shingles('one two three four five six seven eight nine ten'), b = shingles('zero one two three four five six seven eight nine ten eleven')
+  assert.equal(contained(a, b), 1); assert.ok(contained(b, a) < 1)
+})
+test('an asset path can never leave the assets folder', () => {
+  const a = new Assets('/x')
+  for (const u of ['https://a.com/..%2f..%2fetc/passwd', 'https://a.com/%2e%2e/%2e%2e/b.png']) assert.ok(path.normalize(a.localPath(u)).startsWith('assets/a.com/'))
+})
+test('an edit keeps the earlier wording, with its images still found', () => {
+  const root = tmp(), items = new Items(root), r = { id: 'lab/x', title: 'X', captured: '2026-01-01' }
+  items.save(r); write(path.join(root, 'items/lab/x/item.md'), '![a](../../../assets/a.com/a.png)')
+  items.keepVersion(r); items.keepVersion(r)
+  assert.deepEqual(r.versions, ['2026-01-01', '2026-01-01-2'])
+  assert.match(fs.readFileSync(path.join(root, 'items/lab/x/versions/2026-01-01/item.md'), 'utf8'), /\(\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/assets\/a\.com/)
+})
+test('details at the top are quoted safely', () => assert.match(frontmatter({ title: 'A "b": c', series: 'lab' }), /^title: "A \\"b\\": c"$/m))
+test('messages come out of Apple Mail files whole', async () => {
+  const eml = 'From: A <a@b.com>\r\nSubject: Hi\r\nMessage-ID: <1@b>\r\nDate: Sat, 30 Jan 2021 18:16:15 +0000\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Café <a href="https://b.com/x?utm_source=m">x</a> <a href="https://b.list-manage.com/track/click">y</a></p>'
+  const f = path.join(tmp(), '1.emlx'); fs.writeFileSync(f, `${Buffer.byteLength(eml)}      \n${eml}<?xml version="1.0"?><plist/>`)
+  assert.equal(emlFrom(f).toString(), eml)
+  const m = await readMessage(emlFrom(f))
+  assert.equal(m.id, '<1@b>'); assert.match(m.text, /Café/); assert.deepEqual(m.links, ['https://b.com/x'])
+})
+test('a short email goes with the page it names, never with another email that shares its footer', () => {
+  const page = { id: 'newsletters/truthfeel', title: 'Truthfeel', url: 'https://a.com/truthfeel' }, other = { id: 'email/in-search', title: 'In search of the new' }
+  const at = (o) => place({ subject: '‡ Truthfeel', short: true, best: other, score: 0.75, linked: [], firstGone: false, items: [page, other], ...o })?.id
+  assert.equal(at({}), page.id)
+  assert.equal(at({ subject: '‡ Something else', linked: [page] }), page.id)
+  assert.equal(at({ subject: '‡ Dreams of discord', firstGone: true, linked: [page] }), undefined)
+  assert.equal(at({ subject: '‡ Keep going', short: false, best: page, score: 0.9 }), page.id)
+  assert.equal(at({ subject: '‡ Keep going', short: false, best: page, score: 0.2 }), undefined)
+})
+test('a page listing several posts is cut into one page each', () => {
+  const post = (n, who) => `<h1>${n}</h1><p>${n} text</p><i>${who}</i> <a href="/p/${n}/#comments">0</a> <a href="/p/${n}/">Perma</a> File under: x</div>`
+  const pages = splitPage(`<html><body><div class="entry">${post('one', 'Robin')}${post('two', 'Matt')}</div></body></html>`, 'https://a.com/monthly/', { start: '<div class="entry">', end: 'File under:[^<]*</div>', link: 'href="([^"#]+)">Perma' })
+  assert.deepEqual(pages.map((p) => p.url), ['https://a.com/p/one/', 'https://a.com/p/two/'])
+  assert.match(pages[1].html, /two text/); assert.doesNotMatch(pages[1].html, /one text|Robin/)
+})
