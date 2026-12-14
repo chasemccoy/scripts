@@ -6,7 +6,8 @@ description: Add or revise a reference in Magpie, Chase's private lookbook of so
 # Magpie references
 
 Magpie captures how a piece of software looks and distils it into facets (color, type, surfaces, effects, …)
-shown in the Folio at magpie.chsmc.tools/<slug>. The repo's `README.md` has the pipeline and the CLI, and its
+shown in the Folio at magpie.chsmc.tools/<slug>. The references are in `~/Data/magpie/library`, a git repo separate from the
+code. The repo's `README.md` has the pipeline and the CLI, and its
 `CLAUDE.md` has the rules and a long list of gotchas. Read both before working. This skill is the process around
 them: the order to do things in and the checks that have to pass, learned from the first six references and
 from what Chase sent back about them.

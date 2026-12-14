@@ -8,7 +8,7 @@ allowed-tools: Bash
 
 Enchiridion is a custom SQLite-based knowledge repository for long-term storage of links, references, sources, and research materials. Interact with it through the `ench` CLI — a stdio interface installed globally on PATH.
 
-**IMPORTANT — two databases.** The `ench` CLI operates on the LOCAL DEV database (`~/Repositories/enchiridion/enchiridion.db`, overridable via `DATABASE_PATH`), which drifts stale. Chase's REAL knowledge base is production, on his Mac mini via Tailscale: web UI `https://enchiridion.chsmc.tools`, API `https://enchiridion-api.chsmc.tools`. When the task is about Chase's actual knowledge (searching, counting, syncing, linking real records), use the production API:
+**IMPORTANT — two databases.** The `ench` CLI operates on the LOCAL DEV database (`~/Repositories/enchiridion/enchiridion.db`, overridable via `DATABASE_PATH`), which drifts stale. On voyager itself `ench` opens the LIVE database, `~/Data/enchiridion/enchiridion.db`. Chase's REAL knowledge base is production, on his Mac mini via Tailscale: web UI `https://enchiridion.chsmc.tools`, API `https://enchiridion-api.chsmc.tools`. When the task is about Chase's actual knowledge (searching, counting, syncing, linking real records), use the production API:
 - `curl -s -m 300 -X POST https://enchiridion-api.chsmc.tools/sync/readwise` — trigger Readwise sync; returns `{success, messages[], entriesCreated, error?}`
 - `POST /records` with `{"filters":{"type":"concept"},"limit":500,"offset":0}` — query records (`type` takes a value or `{"in":[...]}`)
 - `GET /record/slug/<slug>`, `GET /record/<id>/links` — fetch a record / its `{incomingLinks, outgoingLinks}`
@@ -191,4 +191,4 @@ Field names in CLI inputs and outputs are **camelCase** (e.g. `recordCreatedAt`,
 
 **media**: `id`, `recordId`, `url`, `altText`, `type`, `contentTypeString`, `fileSize`, `width`, `height`, `recordCreatedAt`, `recordUpdatedAt`
 
-For raw SQL access (rare; use only when no CLI command fits), open the SQLite file directly at `~/Repositories/enchiridion/enchiridion.db` — note that the on-disk schema uses **snake_case** columns (`created_at`, `is_curated`, `source_id`, etc.).
+For raw SQL access (rare; use only when no CLI command fits), open the SQLite file directly at `~/Repositories/enchiridion/enchiridion.db` (on voyager, copy `~/Data/enchiridion/enchiridion.db*` first and open the copy) — note that the on-disk schema uses **snake_case** columns (`created_at`, `is_curated`, `source_id`, etc.).

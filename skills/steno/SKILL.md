@@ -48,7 +48,7 @@ Main tables: `sessions` (`id`, `title`, `machine`, `primary_project`, `started_a
 
 Claude Code deletes old logs, so a Mac that isn't syncing eventually loses its history. Run `steno check` the first time you use Steno in a session. It's quick, and local to the machine.
 
-- **It reports a problem:** tell Chase, and offer to fix it with the command it suggests. `~/steno-data/sync.log` has the details. `steno status` shows when each machine last synced.
+- **It reports a problem:** tell Chase, and offer to fix it with the command it suggests. `~/Data/steno/sync.log` on voyager, or `~/steno-data/sync.log` on the MacBook, has the details. `steno status` shows when each machine last synced.
 - **`steno` isn't found:** this is probably a new Mac. Tell Chase its sessions aren't being saved, and offer to set it up:
 
   ```bash

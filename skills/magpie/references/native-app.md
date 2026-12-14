@@ -1,6 +1,6 @@
 # Capturing a native Mac app
 
-The worked example is `library/rex` in the Magpie repo: `sources/how/plan.mjs` (images and regions) and
+The worked example is `~/Data/magpie/library/rex`: `sources/how/plan.mjs` (images and regions) and
 `sources/how/facets.mjs` (facets, roles, essay) are generators you can copy the shape of. The README section
 "A native app on this machine" has the reasoning; this is the sequence.
 
