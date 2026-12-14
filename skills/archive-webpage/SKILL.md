@@ -19,7 +19,7 @@ Two libraries, chosen by what the user says:
   at `~/Documents/Archives/index.html`.
 - **Voyager** — when the user says "to voyager", "to the archive server", or
   mentions `archive.chsmc.tools`. Runs amber *on* voyager (its own clone,
-  key, and Chromium) so the archive lands in `~/Archives` there, served at
+  key, and Chromium) so the archive lands in `~/Data/amber-archives` there, served at
   `https://archive.chsmc.tools/`. Never copy archives between the machines.
 
 ```bash

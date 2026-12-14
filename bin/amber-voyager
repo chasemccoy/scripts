@@ -1,6 +1,6 @@
 #!/bin/bash
 # amber-voyager — run amber ON voyager so the archive lands in its library
-# (~/Archives there, served at https://archive.chsmc.tools/).
+# (~/Data/amber-archives there, served at https://archive.chsmc.tools/).
 #
 #   amber-voyager <url> [amber flags…]   e.g. --keep-js, --at 2009-06, --overwrite
 #   amber-voyager index                  rebuild the library index
@@ -22,8 +22,8 @@ args=$(printf '%q ' "$@")
 remote='cd ~/Repositories/amber
 export PATH="$HOME/.nvm/versions/node/v24.13.0/bin:$HOME/Library/pnpm:/opt/homebrew/bin:$PATH"
 set -a; [ -f .env ] && . ./.env; set +a
-export AMBER_ARCHIVE_DIR="$HOME/Archives"
+export AMBER_ARCHIVE_DIR="$HOME/Data/amber-archives"
 exec pnpm --silent exec tsx src/cli.ts '"$args"
 
 ssh -o ConnectTimeout=10 voyager -- "$remote" 2>&1 \
-  | sed -u 's|/Users/voyager/Archives/|https://archive.chsmc.tools/|g'
+  | sed -u 's|/Users/voyager/Data/amber-archives/|https://archive.chsmc.tools/|g'
