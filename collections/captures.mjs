@@ -1,0 +1,90 @@
+// Pieces that are gone from the web but were saved by a public web archive. `find-captures.mjs` writes the list of
+// copies to captures.json in the collection, and this saves the ones the collection doesn't have yet.
+import fs from 'node:fs'
+import path from 'node:path'
+import zlib from 'node:zlib'
+import { readJson, stripTracking, today, urlKey } from './lib.mjs'
+import { rewriteHead, savePage } from './web.mjs'
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const day = (t) => `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`
+const NAMES = { commoncrawl: 'Common Crawl', arquivo: 'Arquivo.pt' }
+
+/** Fetches one saved copy: exactly what the site sent that day. */
+export async function fetchCapture(c) {
+  // Common Crawl turns requests away at random when it's busy, so it often takes a few tries.
+  for (let i = 0; i < 10; i++) {
+    await wait(i ? Math.min(2000 * i, 10000) : 700)
+    try {
+      if (c.service === 'commoncrawl') {
+        const from = Number(c.offset), r = await fetch(`https://data.commoncrawl.org/${c.filename}`, { headers: { Range: `bytes=${from}-${from + Number(c.length) - 1}` }, signal: AbortSignal.timeout(60000) })
+        if (r.status === 206) return payload(zlib.gunzipSync(Buffer.from(await r.arrayBuffer())))
+      } else {
+        await wait(1500)
+        const r = await fetch(`https://arquivo.pt/noFrame/replay/${c.timestamp}id_/${c.url}`, { signal: AbortSignal.timeout(60000) })
+        if (r.status === 200) return Buffer.from(await r.arrayBuffer())
+      }
+    } catch { /* tried again */ }
+  }
+  return null
+}
+
+/** A saved copy has three parts, split by blank lines: notes about the visit, the site's headers, and the page. */
+export function payload(record) {
+  const headers = record.indexOf('\r\n\r\n') + 4, body = record.indexOf('\r\n\r\n', headers) + 4
+  const length = record.subarray(0, headers).toString().match(/^Content-Length:\s*(\d+)/im)
+  return record.subarray(body, length ? headers + Number(length[1]) : undefined)
+}
+
+/** The newest good copy of each address. */
+export function newest(captures, { hosts, exclude = [] }) {
+  const skip = exclude.map((r) => new RegExp(r)), out = new Map()
+  for (const c of captures) {
+    const u = new URL(stripTracking(c.url))
+    if (!hosts.includes(u.host) || skip.some((r) => r.test(u.pathname))) continue
+    const k = urlKey(u.href.replace(/[?#].*$/, '')), had = out.get(k)
+    if (!had || c.timestamp > had.timestamp) out.set(k, { ...c, url: u.href.replace(/[?#].*$/, '').replace(/^http:/, 'https:').replace(/:(80|443)\//, '/') })
+  }
+  return [...out.values()].sort((a, b) => a.url.localeCompare(b.url, 'en', { numeric: true }))
+}
+
+export async function updateCaptures(src, { items, assets, root, log }) {
+  const stats = { pages: 0, added: 0, changed: 0, removed: 0, failed: [] }
+  const all = readJson(path.join(root, 'captures.json'), []), st = new Set(src.skipUrls ?? [])
+  for (const c of newest(all.filter((c) => /html/.test(c.mime)), src)) {
+    if (items.byUrl(c.url) || st.has(c.url)) continue
+    const moved = sameSlug(items, c.url, src.movedTo)
+    if (moved) { (moved.alsoAt ??= []).push(c.url); rewriteHead(moved, root); items.save(moved); continue }
+    const body = await fetchCapture(c)
+    stats.pages++
+    if (!body) { stats.failed.push(`${c.url} (${NAMES[c.service]})`); continue }
+    const before = stats.added
+    await savePage({ url: c.url, html: body.toString('utf8'), src: { ...src, published: src.dates?.find(([at]) => c.url.includes(at))?.[1] }, items, assets, root, stats, log, recovered: `${NAMES[c.service]}, ${day(c.timestamp)}` })
+    if (stats.added > before) log(`recovered: ${items.byUrl(c.url).id}`)
+  }
+  for (const [old, url] of Object.entries(src.aliases ?? {})) { const r = items.byUrl(url); if (r && !items.byUrl(old)) { (r.alsoAt ??= []).push(old); rewriteHead(r, root); items.save(r) } }
+  return stats
+}
+
+/** A piece that moved from one of the author's sites to another and kept the last part of its address. */
+function sameSlug(items, url, hosts = []) {
+  const slug = (u) => new URL(u).pathname.split('/').filter(Boolean).at(-1)
+  if (slug(url)) for (const r of items.all.values()) if (r.url && hosts.includes(new URL(r.url).host) && slug(r.url) === slug(url)) return r
+}
+
+/** Once a lost piece turns up, the email that announced it is filed with it. */
+export function adoptEmails({ items, root, log }) {
+  for (const e of [...items.all.values()].filter((r) => r.missing)) {
+    const r = items.byUrl(e.missing)
+    if (!r) continue
+    const from = path.join(root, 'items', e.id), to = path.join(root, 'items', r.id)
+    for (const m of e.emails) for (const x of ['.eml', '.html']) fs.renameSync(path.join(from, m.file + x), path.join(to, m.file + x))
+    const text = fs.readFileSync(path.join(from, 'item.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n\n/, '')
+    fs.writeFileSync(path.join(to, `${e.emails[0].file}.md`), text)
+    r.emails = [...(r.emails ?? []), ...e.emails]
+    if (!r.date || (r.date.length < 10 && e.date.startsWith(r.date))) r.date = e.date
+    fs.rmSync(from, { recursive: true }); items.all.delete(e.id)
+    rewriteHead(r, root); items.save(r)
+    log(`found the original of ${e.id}: ${r.id}`)
+  }
+}

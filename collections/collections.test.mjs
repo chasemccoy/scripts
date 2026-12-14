@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
+import { newest, payload } from './captures.mjs'
 import { readMessage, emlFrom, place } from './mail.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'collections-'))
@@ -66,4 +67,10 @@ test('a page listing several posts is cut into one page each', () => {
   const pages = splitPage(`<html><body><div class="entry">${post('one', 'Robin')}${post('two', 'Matt')}</div></body></html>`, 'https://a.com/monthly/', { start: '<div class="entry">', end: 'File under:[^<]*</div>', link: 'href="([^"#]+)">Perma' })
   assert.deepEqual(pages.map((p) => p.url), ['https://a.com/p/one/', 'https://a.com/p/two/'])
   assert.match(pages[1].html, /two text/); assert.doesNotMatch(pages[1].html, /one text|Robin/)
+})
+test('a copy from a web archive is unwrapped, and the newest one of each page is used', () => {
+  const page = '<p>Héllo</p>\r\n\r\n<p>more</p>', site = `HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n${page}`
+  assert.equal(payload(Buffer.from(`WARC/1.0\r\nContent-Length: ${Buffer.byteLength(site)}\r\n\r\n${site}\r\n\r\n`)).toString(), page)
+  const copies = [['http://a.com/x', '2019'], ['https://a.com/x/?utm_source=y', '2021'], ['https://a.com/tag/z', '2020'], ['https://b.com/x', '2022']].map(([url, timestamp]) => ({ url, timestamp }))
+  assert.deepEqual(newest(copies, { hosts: ['a.com'], exclude: ['^/tag/'] }).map((c) => c.timestamp), ['2021'])
 })

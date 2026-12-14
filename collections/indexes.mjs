@@ -23,7 +23,7 @@ This folder is complete on its own: plain files, no database, nothing to install
   - \`versions/<date>/\`: earlier wording, when a piece was edited later. The date is when that wording was saved.
 - \`assets/\` holds images, fonts and styles, shared by every piece.
 
-In \`item.md\`, \`removed_from_web\` means the page has since been taken down, \`found_in\` means the post's own page was already gone, so it was cut out of a page listing several, and \`original_missing\` means only the email pointing to it was ever saved.
+In \`item.md\`, \`removed_from_web\` means the page has since been taken down, \`found_in\` means the post's own page was already gone, so it was cut out of a page listing several, \`recovered_from\` means the page is gone and this copy came from a public web archive, saved there on that date, and \`original_missing\` means only the email pointing to it was ever saved.
 
 Series: ${counts.map(([s, n]) => `${s} (${n})`).join(', ')}.
 

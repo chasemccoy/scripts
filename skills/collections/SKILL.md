@@ -72,10 +72,17 @@ Make `/Volumes/Warp Core/archives/<name>/collection.json` and run `node update.m
 |---|---|---|
 | `site` | Follows links through a website | `hosts`, `start`, `feeds`, `indexes` (pages to follow but not save), `exclude`, `content`, `date`, `remove` (CSS selectors), `require` (a pattern the HTML must have, such as a byline) |
 | `pages` | Saves a fixed list of pages once | `pages`, `content`, `date` |
+| `captures` | Pages gone from the web, from public web archives | `hosts`, `exclude`, `dates` (pairs of address part and date), `fallbackDate`, `movedTo`, `gone: true` if the site itself no longer exists |
 | `mail` | Newsletters in Apple Mail on voyager | `from` (exact addresses), `excludeSubjects`, `linkHosts` (the author's own sites), `base` (for emails with relative image addresses) |
 
 `split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. Links in emails are followed too, which finds
 pages a site doesn't list.
+
+For lost pages, run `node find-captures.mjs <collection> <first year> <last year> <host>…` first. It lists what Common
+Crawl and Arquivo.pt hold in the collection's `captures.json`, and can be stopped and run again. Common Crawl's lookup
+service cuts off visitors who ask too much, so when it stops, leave it until the next day. archive.is needs a CAPTCHA,
+so Chase would have to look there himself. Look for the author's own contents page in the results and check the pieces
+against it.
 
 Before writing the settings, look at real pages: how posts are marked up, where the date is, what's in `robots.txt`, and
 which addresses send the newsletter. Leave out personal correspondence. Afterwards check that dates and titles came

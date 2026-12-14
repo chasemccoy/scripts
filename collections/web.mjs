@@ -75,7 +75,8 @@ export async function updateSite(src, { items, assets, root, hints, log }) {
     if (stats.pages % 50 === 0) log(`${src.name}: ${stats.pages} pages read, ${queue.length} to go`)
     const known = items.byUrl(url)
     if (r.status === 404 || r.status === 410) {
-      if (known && !known.removed) { known.removed = today(); rewriteHead(known, root); items.save(known); stats.removed++; log(`gone from the web, kept here: ${known.id}`) }
+      // A dead old address doesn't count when the piece lives on at another.
+      if (known?.url && !known.removed && !known.recovered && urlKey(known.url) === urlKey(url)) { known.removed = today(); rewriteHead(known, root); items.save(known); stats.removed++; log(`gone from the web, kept here: ${known.id}`) }
       continue
     }
     if (r.status !== 200) { if (known || !src.quietStatuses?.includes(r.status)) stats.failed.push(`${url} ${r.error ?? r.status}`); continue }
@@ -101,7 +102,7 @@ export async function rebuildPages(src, { items, assets, root, log }) {
   for (const r of [...items.all.values()].filter((r) => r.url && r.source === src.name)) {
     const page = (src.pages ?? []).find((p) => p.url && urlKey(p.url) === urlKey(r.url))
     const html = fs.readFileSync(path.join(root, 'items', r.id, 'web.original.html'), 'utf8')
-    await savePage({ url: r.url, html, src: { ...src, ...page, series: src.series ?? (src.type === 'pages' ? 'elsewhere' : undefined) }, items, assets, root, stats, log, rebuild: true })
+    await savePage({ url: r.url, html, src: { ...src, ...page, published: page?.published ?? src.dates?.find(([at]) => r.url.includes(at))?.[1], series: src.series ?? (src.type === 'pages' ? 'elsewhere' : undefined) }, items, assets, root, stats, log, rebuild: true })
     n++
   }
   return n
@@ -126,7 +127,7 @@ export function rewriteHead(r, root) {
   const f = path.join(root, 'items', r.id, 'item.md')
   write(f, frontmatter(r) + fs.readFileSync(f, 'utf8').replace(/^---\n[\s\S]*?\n---\n\n/, ''))
 }
-async function savePage({ url, html, src, items, assets, root, stats, log, name: givenName, rebuild, foundIn }) {
+export async function savePage({ url, html, src, items, assets, root, stats, log, name: givenName, rebuild, foundIn, recovered }) {
   const $ = cheerio.load(html)
   const body = $((src.content ?? ['main', 'article', 'body']).find((s) => $(s).length)).first()
   const heading = [body.find(src.title ?? 'h1').first(), $(src.title ?? 'h1').first()].find((h) => h.length) ?? $('h1')
@@ -135,7 +136,7 @@ async function savePage({ url, html, src, items, assets, root, stats, log, name:
   for (const s of src.date ?? []) { for (const el of $(s).toArray()) { date = parseDate($(el).attr('datetime') ?? $(el).attr('title') ?? '') ?? parseDate($(el).text()); if (date) break } if (date) break }
   // Many sites put the day in the address: /2021/12/23/title.
   const inUrl = url.match(/\/((?:19|20)\d\d)\/(\d\d)\/(\d\d)\//)
-  date = src.published ?? (inUrl ? inUrl.slice(1).join('-') : date)
+  date = src.published ?? (inUrl ? inUrl.slice(1).join('-') : date) ?? src.fallbackDate ?? null
   const parts = new URL(url).pathname.split('/').filter(Boolean)
   const series = src.series ?? (parts.length > 1 ? parts[0] : 'pages')
   const name = givenName ?? slugify((src.series || parts.length < 2 ? parts : parts.slice(1)).join('-').replace(/\.html?$/, '') || 'home')
@@ -157,7 +158,7 @@ async function savePage({ url, html, src, items, assets, root, stats, log, name:
   b.find('a[href]').each((_, a) => { try { $(a).attr('href', stripTracking(new URL($(a).attr('href'), url).href)) } catch {} })
   if (!r) stats.added++
   else if (!rebuild && r.hash !== hash) { items.keepVersion(r); stats.changed++; log(`edited: ${id}`) }
-  r = { ...r, id, title, date: r?.date && date && r.date.startsWith(date) ? r.date : date ?? r?.date ?? null, series, source: src.name, url, description: cleanText($('meta[name=description], meta[property="og:description"]').attr('content') ?? ''), words: words(plain).length, hash, captured: rebuild ? r.captured : today(), ...(foundIn && { foundIn }) }
+  r = { ...r, id, title, date: r?.date && date && r.date.startsWith(date) ? r.date : date ?? r?.date ?? null, series, source: src.name, url, description: cleanText($('meta[name=description], meta[property="og:description"]').attr('content') ?? ''), words: words(plain).length, hash, captured: rebuild ? r.captured : today(), ...(foundIn && { foundIn }), ...(recovered && { recovered }) }
   if (!rebuild) { delete r.removed; write(path.join(root, dir, 'web.original.html'), html) }
   write(path.join(root, dir, 'web.html'), viewable)
   write(path.join(root, dir, 'item.md'), `${frontmatter(r)}# ${title}\n\n${toMarkdown(b.html() ?? '')}\n`)

@@ -87,13 +87,22 @@ export class Assets {
     try { rel = this.localPath(url) } catch { return null }
     const file = path.join(this.root, rel)
     if (fs.existsSync(file) && fs.statSync(file).isFile()) return rel
-    const r = await get(url, { gap: 120, tries: 2 })
-    if (r.status !== 200 || !r.body.length || /^text\/html/.test(r.type)) { this.failed.set(url, r.error ?? (r.status === 200 ? 'not an asset' : r.status)); return null }
+    const r = await this.#find(url)
+    if (r.status !== 200 || !r.body?.length || /^text\/html/.test(r.type)) { this.failed.set(url, r.error ?? (r.status === 200 ? 'not an asset' : r.status)); return null }
     let body = r.body
     if (/text\/css/.test(r.type) || /\.css$/.test(rel)) body = Buffer.from(await this.css(body.toString('utf8'), r.url, path.dirname(rel)))
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, body)
     return rel
+  }
+  // Where else to look for a file whose own address is dead: the same path on another of the author's sites
+  // (`assetMirrors`), then copies kept by web archives.
+  async #find(url) {
+    const u = new URL(url), r = this.lost?.has(u.host) ? { status: 'site gone' } : await get(url, { gap: 120, tries: 2 })
+    if (r.status === 200 && r.body.length && !/^text\/html/.test(r.type)) return r
+    for (const m of this.mirrors?.[u.host] ?? []) { const x = await get(m + u.pathname, { gap: 120, tries: 2 }); if (x.status === 200 && x.body.length && !/^text\/html/.test(x.type)) return x }
+    const body = await this.archived?.(url)
+    return body?.length ? { status: 200, body, type: /\.css$/.test(u.pathname) ? 'text/css' : 'application/octet-stream', url } : r
   }
   async css(text, base, fromDir) {
     const out = new Map()
@@ -185,6 +194,6 @@ export class Items {
 export const urlKey = (u) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') }
 
 export function frontmatter(r) {
-  const v = { title: r.title, date: r.date, series: r.series, url: r.url, description: r.description, also_at: r.alsoAt, emailed: r.emails?.map((e) => e.date.slice(0, 10)), related: r.related, original_missing: r.missing, found_in: r.foundIn, removed_from_web: r.removed, words: r.words, captured: r.captured, versions: r.versions }
+  const v = { title: r.title, date: r.date, series: r.series, url: r.url, description: r.description, also_at: r.alsoAt, emailed: r.emails?.map((e) => e.date.slice(0, 10)), related: r.related, original_missing: r.missing, found_in: r.foundIn, recovered_from: r.recovered, removed_from_web: r.removed, words: r.words, captured: r.captured, versions: r.versions }
   return '---\n' + Object.entries(v).filter(([, x]) => x != null && x !== '' && !(Array.isArray(x) && !x.length)).map(([k, x]) => `${k}: ${JSON.stringify(x)}`).join('\n') + '\n---\n\n'
 }
