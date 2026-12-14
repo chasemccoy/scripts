@@ -18,7 +18,7 @@ voyager builds what's **on GitHub**, not the MacBook's working tree. So first co
 ios-ship build <repo> --ref <branch-or-sha> --note "what changed"
 ```
 
-- `<repo>` is the GitHub repo name under `chasemccoy` (`familiar`, `faulkner`, `enchiridion`, `curio`, …). voyager keeps its own mirror in `~/ios-builds/repos/` and builds each commit in a throwaway worktree. It never touches the checkouts in `~/Repositories` there.
+- `<repo>` is the GitHub repo name under `chasemccoy` (`familiar`, `faulkner`, `enchiridion`, `curio`, …). voyager keeps its own mirror in `~/Data/ios-builds/repos/` and builds each commit in a throwaway worktree. It never touches the checkouts in `~/Repositories` there.
 - `--ref` defaults to the repo's default branch. A branch name means its latest commit on GitHub.
 - `--note` is a short line shown in the history. Use it to say what this build is for.
 - Agents running **on voyager** (familiar, or Claude Code there) can build a local directory as it is, uncommitted changes included: `ios-ship build /path/to/repo`. The history marks such builds with `+` (dirty).
@@ -34,7 +34,7 @@ On success it prints:
 
 **Give the user the install page URL.** Most chat apps don't make an `itms-services://` link tappable, and the page has a big Install button. The page and the link only work on the tailnet, which the phone is on.
 
-On failure it prints the error lines, the log URL, and exits 1. To read the whole log: `ssh voyager 'cat ~/ios-builds/www/<repo>/<id>/build.log'`. Fix the code, push, and build again.
+On failure it prints the error lines, the log URL, and exits 1. To read the whole log: `ssh voyager 'cat ~/Data/ios-builds/www/<repo>/<id>/build.log'`. Fix the code, push, and build again.
 
 `--json` on `build` or `list` prints the build record instead (`status`, `pageUrl`, `installUrl`, `errors`, …) for scripts.
 
@@ -103,8 +103,9 @@ What's on voyager:
 | `~/.config/ios-ship/config.json` | `teamId`, `keyId`, `issuerId`, `keyPath`, optional `baseUrl`. Not secret. |
 | `~/.config/ios-ship/AuthKey_FZ56Z4WSPM.p8` | App Store Connect team key (Admin), mode 600. The original is in 1Password: "App Store Connect API key (ios-ship)". |
 | `~/Library/Keychains/ios-ship.keychain-db` | Signing keychain holding voyager's own Apple Development and Apple Distribution identities (expire 2027-10-16). Its password is in `~/.config/ios-ship/keychain-password`. The CLI unlocks it for each build, so builds work over ssh and under pm2, where the login keychain is locked. |
-| `~/ios-builds/www/` | What Caddy serves at `builds.chsmc.tools` (the block is in dotfiles' `voyager/Caddyfile`). `builds.json` next to it is the history. |
-| `~/ios-builds/repos`, `work`, `DerivedData` | Mirrors, per-build worktrees, build caches. |
+| `~/Data/ios-builds/www/` | What Caddy serves at `builds.chsmc.tools` (the block is in dotfiles' `voyager/Caddyfile`). `builds.json` next to it is the history. |
+| `~/Data/ios-builds/repos`, `work` | Mirrors, per-build worktrees. |
+| `~/Library/Caches/ios-ship/DerivedData` | Build caches, safe to delete. |
 
 On a fresh voyager: write `config.json`, copy the key from 1Password, then run `ios-ship setup`. It creates the keychain, imports Apple's WWDR intermediates (`certs/apple-wwdr.pem`; voyager's System keychain only has the one that expired in 2023), and creates the two certificates through the API. When the certificates near expiry, delete the old identities from the keychain and run `setup` again.
 

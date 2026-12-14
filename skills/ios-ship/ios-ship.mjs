@@ -30,11 +30,11 @@ const CONFIG_DIR = join(HOME, '.config/ios-ship');
 const CONFIG_PATH = join(CONFIG_DIR, 'config.json');
 const KEYCHAIN = join(HOME, 'Library/Keychains/ios-ship.keychain-db');
 const KEYCHAIN_PASSWORD = join(CONFIG_DIR, 'keychain-password');
-const ROOT = join(HOME, 'ios-builds');
+const ROOT = join(HOME, 'Data/ios-builds');
 const WWW = join(ROOT, 'www');
 const REPOS = join(ROOT, 'repos');
 const WORK = join(ROOT, 'work');
-const DERIVED = join(ROOT, 'DerivedData');
+const DERIVED = join(HOME, 'Library/Caches/ios-ship/DerivedData');
 const HISTORY = join(ROOT, 'builds.json');
 const LOCK = join(ROOT, '.lock');
 const DEFAULT_BASE_URL = 'https://builds.chsmc.tools';
@@ -235,7 +235,7 @@ async function devices(args) {
 // ---------- build ----------
 
 // Finds what to build. A name is a GitHub repo (chasemccoy/<name>) kept in a mirror under
-// ~/ios-builds/repos, checked out per build in its own worktree. A path builds that directory as is.
+// ~/Data/ios-builds/repos, checked out per build in its own worktree. A path builds that directory as is.
 function prepareSource(target, ref, id) {
   const asPath = resolve(target.replace(/^~(?=\/)/, HOME));
   if (target.includes('/') && existsSync(asPath)) {
