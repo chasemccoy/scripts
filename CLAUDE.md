@@ -58,6 +58,16 @@ The working copy in `~/Repositories/<repo>` on voyager is both the source and th
 
 A new project also needs its ecosystem entry, Caddyfile block, and a `pm2 save` (see below). Those two config files live in the dotfiles repo, so commit and push that from voyager too.
 
+### Where apps keep their data
+
+Source code and data live apart, and this applies to every new project:
+
+- **Code goes in `~/Repositories/<repo>`, data in `~/Data/<app>` on voyager.** Data means databases, uploads, archives, captures, generated libraries, backups: anything a fresh clone and install wouldn't bring back. Never write it inside the repo (even gitignored), or to a new folder in the home directory or `~/Documents`.
+- **Backups go in `~/Data/<app>/backups`.**
+- **Make the location configurable:** default to `~/Data/<app>`, with an environment variable to override it. Tests use a temporary folder, never `~/Data`.
+- **What stays elsewhere:** secrets in the repo's `.env`, rebuildable caches in `~/Library/Caches/<app>`, large finished archives in `/Volumes/Warp Core/archives`.
+- **Exceptions:** the artifacts library is versioned in its own repo. Familiar's database is in `~/Data/familiar`, linked from `~/.familiar`, which holds its running code and token.
+
 ### Voyager's stack
 
 - **Process manager: pm2.** Config at `~/Repositories/dotfiles/voyager/ecosystem.config.js`, symlinked to `~/Documents/ecosystem.config.js` on voyager. One entry per app. Use `pm2 list` for state, `pm2 logs <name>` for output, `pm2 restart <name>` after a pull. Brought up at login by `~/Library/LaunchAgents/pm2.voyager.plist`, which runs `pm2 resurrect` from `~/.pm2/dump.pm2` — so **run `pm2 save` after adding, removing, or renaming an app**, or the change silently disappears at the next reboot.
