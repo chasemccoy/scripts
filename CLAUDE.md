@@ -106,8 +106,6 @@ voyager has 16 GB of memory, so heavy Xcode work from every repo shares one queu
 - `ios-ship`, Faulkner's `scripts/test.sh` and Catchword's `scripts/simulator.sh` already take a turn themselves. In a new script, use `build-queue --hold $$`.
 - **Waiting is normal.** Don't retry or go around it. `build-queue --status` shows who has a turn. Waiting counts toward a command's time limit, so run it in the background. Exit code 75 means no turn came within an hour, or the disk has under 8 GB free, and nothing ran.
 - Shut down simulators you've finished with: the queue doesn't count them.
-- The "iPhone Duo", "iPhone 18 Pro", "Editor Duo", "Editor Phone" and "Faulkner Tests" simulators are slimmed with `simslim` (about 0.8 GB of memory each instead of 2 to 2.7), with widgets, App Intents, push and universal links left on. Siri, Spotlight, iCloud, contacts and StoreKit are off, and so is the photo picker except on the two Editor ones. If something fails there, try it on another simulator before calling it a bug. `simslim off <udid>` undoes it.
-- Keep the iOS 27.0 simulator runtime: the 27.1 one only supports the iPhone Duo.
 
 ### Things to know before touching voyager
 
