@@ -1,0 +1,74 @@
+#!/bin/bash
+# One queue for the heavy Xcode work on voyager (builds, test runs, archives), whichever repo it's for.
+#
+#   build-queue -- xcodebuild …   wait for a turn, run the command, and exit with its status
+#   build-queue --hold PID        wait for a turn and return; the turn lasts until process PID ends (for
+#                                 scripts: `build-queue --hold $$`)
+#   build-queue --status          who has a turn, and whether there's room for another
+#
+# One job can always run. A second starts only when load and memory leave room. None starts with less than
+# HEAVY_MIN_FREE_GB free on the disk. Waiting gives up after HEAVY_WAIT_MAX seconds with exit code 75, and
+# nothing has run then. Anything started inside a turn shares it.
+#
+# The queue itself is heavy-slot from Satellites (github.com/joshuanewton/satellites), a clone pinned to a release
+# in ~/Repositories/satellites. On a Mac without it (the MacBook), commands just run.
+set -u
+SLOT="${BUILD_QUEUE_SLOT:-$HOME/Repositories/satellites/scripts/heavy-slot}"
+export HEAVY_MIN_FREE_GB="${HEAVY_MIN_FREE_GB:-8}" HEAVY_WAIT_MAX="${HEAVY_WAIT_MAX:-3600}"
+
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
+
+# True when a process above us holds a turn taken with --hold.
+above_has_turn() {
+  local pid=$PPID
+  while [ "${pid:-0}" -gt 1 ]; do
+    [ -f "$TURNS/$pid" ] && kill -0 "$(cat "$TURNS/$pid" 2>/dev/null)" 2>/dev/null && return 0
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+  done
+  return 1
+}
+TURNS="$HOME/.cache/build-queue"
+
+case "${1:-}" in
+  --status)
+    [ -x "$SLOT" ] || { echo "no queue on this Mac: commands run straight away"; exit 0; }
+    exec "$SLOT" --status ;;
+  --)
+    shift
+    [ $# -gt 0 ] || { usage >&2; exit 64; }
+    [ -x "$SLOT" ] || exec "$@"
+    above_has_turn && exec "$@"
+    exec "$SLOT" -- "$@" ;;
+  --hold)
+    owner="${2:-}"
+    case $owner in '' | *[!0-9]*) usage >&2; exit 64 ;; esac
+    [ -x "$SLOT" ] || exit 0
+    above_has_turn && exit 0
+    # A turn taken with `build-queue -- script` reaches us as an open file (heavy-slot's rule).
+    if [ -n "${HEAVY_SLOT_HELD:-}" ] && { true >&19; } 2>/dev/null; then exit 0; fi
+    mkdir -p "$TURNS" || exit 73
+    turn="$TURNS/$owner"
+    rm -f "$turn"
+    # Holds the turn in the background, away from our output so nobody waits on it to close.
+    # shellcheck disable=SC2016
+    "$SLOT" -- /bin/bash -c '
+      echo $$ >"$1.tmp" && mv "$1.tmp" "$1"
+      while kill -0 "$2" 2>/dev/null; do sleep 1; done
+      rm -f "$1"' build-queue-turn "$turn" "$owner" </dev/null >/dev/null 2>"$turn.log" &
+    holder=$!
+    trap 'kill "$holder" 2>/dev/null; rm -f "$turn.log"; exit 130' INT TERM HUP
+    said=""
+    while [ ! -f "$turn" ]; do
+      if ! kill -0 "$holder" 2>/dev/null; then
+        wait "$holder"; status=$?
+        cat "$turn.log" >&2; rm -f "$turn.log"
+        exit "$([ "$status" -eq 0 ] && echo 70 || echo "$status")"
+      fi
+      kill -0 "$owner" 2>/dev/null || { kill "$holder" 2>/dev/null; rm -f "$turn.log"; exit 1; }
+      if [ -z "$said" ] && [ -s "$turn.log" ]; then echo "⏳ $(head -1 "$turn.log")" >&2; said=1; fi
+      sleep 0.2
+    done
+    rm -f "$turn.log" ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 64 ;;
+esac

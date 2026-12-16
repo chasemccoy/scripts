@@ -98,6 +98,16 @@ Notes on reading them:
 - Ports are set in more than one place, so treat the Caddyfile as authoritative for what a hostname maps to. Some ecosystem entries carry a `port` field that reaches the app as `env.PORT`; others hardcode the port in the repo's own `package.json` dev script.
 - To identify an app's stack, read `package.json` in its `cwd`.
 
+### Building and testing iOS apps on voyager
+
+voyager has 16 GB of memory, so heavy Xcode work from every repo shares one queue: usually one job at a time, two when there's room.
+
+- **Put `build-queue --` in front of any `xcodebuild` build, test or archive**, and of an iOS package's `swift build` or `swift test` if it's slow. Queries such as `-list` don't need it.
+- `ios-ship`, Faulkner's `scripts/test.sh` and Catchword's `scripts/simulator.sh` already take a turn themselves. In a new script, use `build-queue --hold $$`.
+- **Waiting is normal.** Don't retry or go around it. `build-queue --status` shows who has a turn. Waiting counts toward a command's time limit, so run it in the background. Exit code 75 means no turn came within an hour, or the disk has under 8 GB free, and nothing ran.
+- Shut down simulators you've finished with: the queue doesn't count them.
+- The "iPhone Duo" and "iPhone 18 Pro" simulators are slimmed with `simslim` (0.8 GB of memory each instead of 2.3), with widgets, App Intents, push and universal links left on. Siri, Spotlight, iCloud, the photo picker, contacts and StoreKit are off. If something fails there, try it on another simulator before calling it a bug. `simslim off <udid>` undoes it.
+
 ### Things to know before touching voyager
 
 - **Apps run in dev mode under pm2**, not as production builds — `pnpm run dev`, `vite --host`, `wrangler dev`. The `deploy:prod` (trailmix) and `deploy` (concierge) scripts are really "build the app, then run preview + backend concurrently." A `git pull` (for apps developed on the MacBook) plus `pm2 restart` is the whole deploy; there's no build artifact to ship.

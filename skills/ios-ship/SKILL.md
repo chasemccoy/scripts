@@ -22,7 +22,7 @@ ios-ship build <repo> --ref <branch-or-sha> --note "what changed"
 - `--ref` defaults to the repo's default branch. A branch name means its latest commit on GitHub.
 - `--note` is a short line shown in the history. Use it to say what this build is for.
 - Agents running **on voyager** (familiar, or Claude Code there) can build a local directory as it is, uncommitted changes included: `ios-ship build /path/to/repo`. The history marks such builds with `+` (dirty).
-- A build takes a few minutes, mostly the archive. Builds queue: a second one waits for the first.
+- A build takes a few minutes, mostly the archive. Builds queue: a second one waits for the first, and for other repos' builds and tests (`build-queue --status` shows what has a turn).
 
 On success it prints:
 

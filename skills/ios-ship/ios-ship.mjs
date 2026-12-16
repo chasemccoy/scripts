@@ -12,7 +12,7 @@
 // Runs on voyager only (the wrapper in scripts/bin/ios-ship forwards over ssh from elsewhere).
 // Builds are signed by the team in ~/.config/ios-ship/config.json, so each one installs over the
 // last build of the same bundle ID and keeps its data.
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, createWriteStream,
@@ -127,6 +127,9 @@ async function withLock(fn) {
   }
   const release = () => rmSync(LOCK, { force: true });
   process.on('exit', release);
+  // Then a turn among every repo's builds and tests (bin/build-queue), which lasts until we exit.
+  const turn = spawnSync(join(SKILL_DIR, '../../bin/build-queue'), ['--hold', String(process.pid)], { stdio: ['ignore', 'ignore', 'inherit'] });
+  if (turn.status !== 0) { release(); die('no turn in the build queue, so nothing was built (see `build-queue --status`)'); }
   try { return await fn(); } finally { release(); }
 }
 
