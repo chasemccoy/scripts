@@ -29,6 +29,8 @@ things-mcp tools CreateOrUpdateItems
 - For text with quotes in it, pass `-` and send the JSON on stdin.
 - If it isn't on the PATH, it's `~/Repositories/scripts/bin/things-mcp`.
 
+**`FindItems` also finds things in the Trash** when searching by title, deadline or date. Skip results with `"trashed": true`, and to-dos whose project (`list-id`) is trashed. `GetListContents` leaves them out, so prefer it when a built-in list answers the question.
+
 Built-in lists: `inbox`, `today`, `tomorrow`, `upcoming`, `anytime`, `someday`, `deadlines`, `logbook`, `all-projects`, `repeating`, `sidebar`, `tags`.
 
 ## Adding tasks
@@ -58,4 +60,4 @@ They go in the **✍️ Blog posts** project, titled with just the idea.
 
 ## Linking to a task
 
-`things:///show?id=<id>` opens a to-do or project in Things on any of his devices.
+`things:///show?id=<id>` opens a to-do or project in Things on any device.
