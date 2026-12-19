@@ -54,7 +54,7 @@ Skills extend agent capabilities with specialized workflows and tool integration
 
 #### ✅ Tasks and scheduling 
 
-- **[Things](./skills/things/)** - Manage tasks in Things 3 via AppleScript. List projects/areas, add tasks, search, and view lists.
+- **[Things](./skills/todo-list/)** - Manage tasks in Things 3 through its official MCP server, or `bin/things-mcp` where there is no MCP client.
 - **[Calendar](./skills/calendar/)** - Access and manage macOS Calendar events via EventKit. View schedules, create events, properly handles recurring events.
 
 #### 💻 Development

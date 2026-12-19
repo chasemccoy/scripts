@@ -1,278 +1,61 @@
 ---
 name: todo-list
-description: Manage tasks and projects in the Things todo app. Use when user asks to add, find, search, delete, or list tasks, projects, areas, or tags.
-allowed-tools: Bash
+description: Manage tasks and projects in the Things todo app. Use when user asks to add, find, search, complete, reschedule, delete, or list tasks, projects, areas, or tags.
+allowed-tools: Bash(things-mcp:*), mcp__things__FindItems, mcp__things__GetListContents, mcp__things__CreateOrUpdateItems, mcp__things__ReorderItems, mcp__things__DuplicateItems
 ---
 
 # Task management
 
-The user uses an app called Things to manage tasks and projects. Interact with Things using AppleScript via the CLI. Provides awareness of projects, areas, tags, and lists.
+Chase keeps tasks and projects in Things. Work with it only through its official MCP server, which goes through the app. Never read or write Things' database, and don't use unofficial Things tools: Cultured Code warns that both can damage the data on every device.
 
-**CRITICAL USAGE NOTE:** You must actively execute the commands below using the Bash tool. This skill provides instructions and documentation, but you are responsible for running the actual commands. Do not simply acknowledge these instructions - take action by executing the script commands.
+## How to call it
 
-## Script location
+**In Claude Code**, use the `things` MCP server's tools (`mcp__things__FindItems` and so on; load them with ToolSearch if they're deferred). Their descriptions cover the details.
 
-`~/Repositories/scripts/skills/todo-list/things-cli.js`
-
-**IMPORTANT:** You MUST use the Bash tool to execute this script. Do NOT simply call the skill without taking action.
-
-## Available commands
-
-### List organization structures
-
-Get lists of areas, projects, and tags to understand the user's task organization:
+**Anywhere else** (familiar, scripts, or a session without those tools), run `things-mcp`, which calls the same tools and prints JSON:
 
 ```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js list-areas
+things-mcp GetListContents '{"list":"today"}'
+things-mcp GetListContents '{"list":{"type":"project","id":"<id>"}}' --all
+things-mcp FindItems '{"title":"passport"}'
+things-mcp FindItems '{"completion-date":{"from":"2026-12-01"}}' --all
+things-mcp CreateOrUpdateItems '{"items":[{"type":"to-do","attributes":{"title":"Call the dentist","when":"2026-12-21@09:00"}}]}'
+things-mcp CreateOrUpdateItems '{"items":[{"type":"to-do","operation":"update","id":"<id>","attributes":{"completed":true}}]}'
+things-mcp tools CreateOrUpdateItems
 ```
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js list-projects
-```
+- `--all` fetches every page of a long list.
+- `things-mcp tools` lists the tools, and `things-mcp tools <name>` prints one tool's full description and input.
+- For text with quotes in it, pass `-` and send the JSON on stdin.
+- If it isn't on the PATH, it's `~/Repositories/scripts/bin/things-mcp`.
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js list-projects "Area Name"
-```
+Built-in lists: `inbox`, `today`, `tomorrow`, `upcoming`, `anytime`, `someday`, `deadlines`, `logbook`, `all-projects`, `repeating`, `sidebar`, `tags`.
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js list-tags
-```
+## Adding tasks
 
-### View tasks
+- Everything is addressed by ID. To add to a project, area or heading, find it first with `FindItems` and pass its ID as `list-id` or `heading-id`.
+- **Match the project Chase names against the real ones.** Project names often start with an emoji. Use an exact or obvious match, ask when it's unclear, and don't create a project without being asked.
+- With no project mentioned, suggest one only if the fit is obvious; otherwise add it to the Inbox by leaving out `when`, `list-id` and `heading-id`.
+- `when` is the day to do it, as a date (today's date for Today), `evening`, `anytime` or `someday`. Add `@hh:mm` for a reminder at a time. `deadline` is the day it's due. Check today's date with `date` first.
+- Tags have to exist already; don't invent them.
+- Say where each task went.
 
-Show tasks from built-in lists or specific projects/areas:
+### Shopping and groceries
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-today
-```
+- Each item is its own to-do in the **🛒 Shopping** project, never one combined task: "milk, bread, eggs" is three.
+- Food, drink, toiletries and cleaning supplies go under the **Groceries** heading, and everything else under **Misc.**
+- Read the project first and skip anything already open there.
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-upcoming
-```
+### Blog post ideas
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-inbox
-```
+They go in the **✍️ Blog posts** project, titled with just the idea.
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-anytime
-```
+## Changing and deleting
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-someday
-```
+- Update by ID. If several to-dos match the description, ask which one.
+- **To delete, move to the Trash**: update the item with `"trashed": true`. `DeleteItems` can't be undone, so use it only when Chase asks for something to be deleted permanently.
+- `CreateOrUpdateItems` and `DeleteItems` take `"dryRun": true`, which shows what a call would change. Use it before changing a whole project, area or tag, and tell Chase about any other items it affects.
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-project "Project Name"
-```
+## Linking to a task
 
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-area "Area Name"
-```
-
-### View completed tasks (logbook)
-
-Show recent completed tasks from the logbook:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook
-```
-
-Show more/fewer completed tasks (default is 50):
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook 100
-```
-
-Show completed tasks for a specific project:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook-project "Project Name"
-```
-
-Show completed tasks for a specific area:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook-area "Area Name"
-```
-
-Limit results for project/area (default is 50):
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook-project "Project Name" 25
-node ~/Repositories/scripts/skills/todo-list/things-cli.js show-logbook-area "Area Name" 25
-```
-
-**Note:** Completed tasks include their completion date, project, and area information.
-
-### Add tasks
-
-Create new tasks with optional organization and metadata:
-
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name"
-```
-
-Add task with notes:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --notes "Additional details"
-```
-
-Add task to project:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --project "Project Name"
-```
-
-Add task to area:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --area "Area Name"
-```
-
-Add task with tags:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --tags "tag1, tag2"
-```
-
-Add task to a specific list:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --list "Today"
-```
-
-Add task with due date:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Task name" --due "2025-12-31"
-```
-
-Combine options:
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Review PR" --project "Development" --tags "code review" --when "today"
-```
-
-### Search tasks
-
-Find tasks by name:
-
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js search "query"
-```
-
-### Delete tasks
-
-Delete a task by exact name:
-
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js delete "Task name"
-```
-
-**Note:** Deletes all tasks with the exact matching name. Use with caution.
-
-### Delete projects
-
-Delete a project by exact name:
-
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js delete-project "Project name"
-```
-
-**Note:** Deletes all projects with the exact matching name. Use with caution.
-
-### Move tasks
-
-Move a task to a different list:
-
-```bash
-node ~/Repositories/scripts/skills/todo-list/things-cli.js move "Task name" "Today"
-```
-
-**List options:** Today, Upcoming, Anytime, Someday, Inbox
-
-## Add task options
-
-- `--notes "text"` - Add notes/description to the task
-- `--project "name"` - Add task to a specific project
-- `--area "name"` - Add task to a specific area
-- `--tags "tag1, tag2"` - Add comma-separated tags
-- `--list "name"` - Move task to specific list (Today, Upcoming, Anytime, Someday)
-- `--due "YYYY-MM-DD"` - Set a due date
-
-## Usage notes
-
-- All commands use the full path to the script
-- Project/area/tag names with spaces must be quoted
-- Search matches task names only
-- When adding tasks, `--project` and `--area` are mutually exclusive
-- Use `list-areas`, `list-projects`, and `list-tags` first to understand organization
-- The `--list` option accepts: Today, Upcoming, Anytime, Someday, Inbox
-
-### Grocery and shopping list preferences
-
-When the user adds grocery items or shopping lists:
-- **Always add items as individual tasks** (not combined into a single task)
-- Add each item to the **🛒 Shopping project**
-- **Check existing tasks first** to avoid duplicates - use `show-project "🛒 Shopping"` before adding items
-- Only add items that aren't already on the list
-- Example: For "milk, bread, eggs" → create 3 separate tasks in 🛒 Shopping project (unless already present)
-
-## Common workflows
-
-### Adding a task
-
-Before adding a task, check available projects and areas:
-1. Run `list-areas` to see areas
-2. Run `list-projects` to see projects (optionally filtered by area)
-3. Run `list-tags` to see available tags
-4. Use `add` with appropriate options
-
-### Finding tasks
-
-1. Use `search` to find tasks by name
-2. Use `show-project` or `show-area` to see tasks in specific containers
-3. Use `show-today`, `show-upcoming`, etc. to see tasks in built-in lists
-4. Use `show-logbook` to see completed tasks
-5. Use `show-logbook-project` or `show-logbook-area` to see completed tasks for specific containers
-
-### Understanding organization
-
-1. Start with `list-areas` to see top-level organization
-2. For each area of interest, use `list-projects "Area Name"` to see projects
-3. Use `list-tags` to see available tags for categorization
-
-### Managing tasks
-
-1. Use `move` to relocate tasks between lists (Today, Upcoming, etc.)
-2. Use `delete` to remove tasks by exact name
-3. Use `delete-project` to remove projects by exact name
-
-## Integration with Claude
-
-### When adding tasks to projects (REQUIRED WORKFLOW)
-
-**CRITICAL:** When the user asks to add a task to a specific project, you MUST:
-
-1. **First, list existing projects** using `list-projects` to get the current project list
-2. **Match the requested project name** against the existing projects:
-   - If exact match found: use that project name
-   - If partial/fuzzy match found: confirm with user or use best match
-   - If no match found: ask user to clarify or create the project first
-3. **Then add the task** using the exact project name from the list
-4. **Confirm completion** with location details
-
-**Example workflow:**
-```bash
-# Step 1: Get project list
-node ~/Repositories/scripts/skills/todo-list/things-cli.js list-projects
-
-# Step 2: Match "Dev" request to actual "Development" project from list
-# Step 3: Add task with exact project name
-node ~/Repositories/scripts/skills/todo-list/things-cli.js add "Review PR" --project "Development"
-```
-
-### When adding tasks generally
-
-When the user asks to add a task (without specifying a project), Claude should:
-1. First run `list-areas`, `list-projects`, and/or `list-tags` to understand the organization
-2. Suggest or ask about the appropriate project/area for the task
-3. Add the task with relevant options based on context
-4. Confirm the task was added with location details
-
-### When finding or viewing tasks
-
-When the user asks to find or view tasks, Claude should:
-1. Use `search` for specific task names
-2. Use `show-project` or `show-area` for container-based queries
-3. Use built-in list commands for time-based queries (today, upcoming, etc.)
+`things:///show?id=<id>` opens a to-do or project in Things on any of his devices.
