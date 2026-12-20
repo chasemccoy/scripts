@@ -1,0 +1,13 @@
+{
+  "name": "spotify-archive",
+  "private": true,
+  "type": "module",
+  "description": "Saves a Spotify library to /Volumes/Warp Core/archives/spotify, when run by hand",
+  "scripts": {
+    "test": "node --test",
+    "update": "node update.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

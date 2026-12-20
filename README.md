@@ -50,6 +50,7 @@ Skills extend agent capabilities with specialized workflows and tool integration
 - **[Obsidian Vault](./skills/obsidian-vault/)** - Comprehensive note management with frontmatter, wikilinks, semantic search via arrowhead CLI.
 - **[Enchiridion](./skills/enchiridion/)** - SQLite-based knowledge repository for links, references, and research with linked records.
 - **[Steno](./skills/steno/)** - Search every past Claude Code session, from all machines.
+- **[Spotify archive](./skills/spotify-archive/)** - Keep a copy of a Spotify library as plain files, with the scripts in `spotify/`.
 - **[Apple Notes](./skills/apple-notes/)** - Interact with macOS Notes via AppleScript for search, creation, and editing.
 
 #### ✅ Tasks and scheduling 
