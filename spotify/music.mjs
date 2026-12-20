@@ -81,19 +81,29 @@ export async function saveMusic({ root, names = [], download, probe, earlier = a
     store()
     todo = todo.filter(([k]) => !saved(k))
   }
-  let empty = 0, stopped = false
+  let empty = 0, stopped = false, round = 1
+  const refused = new Set()
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH), got = await download(batch.map(([, e]) => e))
     for (const [k, e] of batch) {
       const file = got.files.get(id(e.uri))
       if (file) { await keep(k, e, file, true, { source: (await probe(file)).source, from: 'YouTube' }); count.downloaded++ }
-      else index.missing[k] = { name: e.name, artists: e.artists.map((a) => a.name), uri: e.uri, why: got.errors.get(id(e.uri)) ?? 'nothing close enough was found', since: index.missing[k]?.since ?? new Date().toLocaleDateString('sv') }
+      else {
+        const why = got.errors.get(id(e.uri)) ?? 'nothing close enough was found'
+        if (/download error/i.test(why)) refused.add(k)
+        index.missing[k] = { name: e.name, artists: e.artists.map((a) => a.name), uri: e.uri, why, since: index.missing[k]?.since ?? new Date().toLocaleDateString('sv') }
+      }
     }
     store()
     log(`${Math.min(i + BATCH, todo.length)} of ${todo.length} done, ${count.downloaded} downloaded`)
     // Two whole batches with nothing usually means YouTube has started refusing. Carrying on would only make that worse.
     empty = got.files.size ? 0 : empty + 1
     if (empty === 2 && i + BATCH < todo.length) { stopped = true; break }
+    // YouTube sometimes refuses a song and then allows it a little later, so those get one more try at the end.
+    if (i + BATCH >= todo.length && round === 1 && refused.size) {
+      todo = todo.filter(([k]) => refused.has(k)); i = -BATCH; empty = 0; round = 2
+      log(`Trying ${plural(todo.length, 'refused song')} again`)
+    }
   }
   store()
   return { ...count, stopped, total: all.size, missing: [...all].filter(([k]) => !saved(k)).map(([, e]) => e), off: [...all.keys()].map((k) => index.songs[k]).filter((s) => s?.secondsOff) }
@@ -118,7 +128,9 @@ async function download(songs) {
   const bin = process.env.SPOTDL ?? path.join(os.homedir(), '.local/bin/spotdl')
   let text = ''
   await new Promise((resolve, reject) => {
-    const p = spawn(bin, ['download', list, '--format', 'm4a', '--bitrate', 'disable', '--output', path.join(out, '{track-id}.{output-ext}'), '--threads', '4', '--simple-tui', '--save-errors', errors], { cwd: CACHE, env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const p = spawn(bin, ['download', list, '--format', 'm4a', '--bitrate', 'disable', '--output', path.join(out, '{track-id}.{output-ext}'), '--threads', '4', '--simple-tui', '--save-errors', errors,
+      // YouTube makes yt-dlp run some JavaScript, and refuses many of the downloads if it can't. This lets it use Node.
+      `--yt-dlp-args=--js-runtimes 'node:${process.execPath}'`], { cwd: CACHE, env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
     // Twenty songs take a couple of minutes. A batch that's still going after twenty has got stuck.
     const timer = setTimeout(() => p.kill(), 20 * 60000)
     for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text = (text + d).slice(-200000) })

@@ -178,3 +178,12 @@ test('running again changes nothing', async () => {
   for (const p of w.playlists) { p.snapshot += '2'; p.cover = p.cover.replace('-ak', '-fa').replace('bebb', 'da84') }
   await w.run(); assert.deepEqual(files(), before)
 })
+test('a song YouTube refuses gets one more try', async () => {
+  const w = world([playlist('a1', '2022', [entry(1), entry(2), entry(3)])]); await w.run()
+  const a = audio(w), calls = []
+  const r = await saveMusic({ root: w.root, log: () => {}, probe: async () => ({ seconds: 1 }), download: async (songs) => {
+    calls.push(songs.map((e) => e.name)); const ok = songs.filter((e) => e.name === 'Song 1' || (e.name === 'Song 2' && calls.length > 1)), i = (e) => e.uri.split(':').pop()
+    return { files: new Map(ok.map((e) => [i(e), a.make(i(e))])), errors: new Map(songs.filter((e) => e.name !== 'Song 1').map((e) => [i(e), 'AudioProviderError: YT-DLP download error'])) }
+  } })
+  assert.deepEqual(calls, [['Song 1', 'Song 2', 'Song 3'], ['Song 2', 'Song 3']]); assert.equal(r.downloaded, 2); assert.equal(r.missing.length, 1)
+})
