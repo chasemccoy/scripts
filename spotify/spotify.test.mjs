@@ -155,7 +155,7 @@ test('songs that can\'t be found are noted in place and tried again', async () =
 })
 test('it stops when nothing is coming through', async () => {
   const w = world([playlist('a1', '2022', Array.from({ length: 28 }, (_, i) => entry(i + 1)).flatMap((e, i) => [e, { ...e, item: track(100 + i) }, { ...e, item: track(200 + i) }]))]); await w.run()
-  const a = audio(w, { lost: Array.from({ length: 300 }, (_, i) => `Song ${i}`) }); assert.equal((await a.run()).stopped, true); assert.equal(a.calls.length, 2)
+  const a = audio(w, { lost: Array.from({ length: 300 }, (_, i) => `Song ${i}`) }); assert.equal((await a.run()).stopped, true); assert.equal(a.calls.length, 1)
 })
 test('two recordings with the same name and album keep separate files', async () => {
   const same = { name: 'Same', artists: [{ name: 'A' }], album: { name: 'B', images: [] } }, w = world([playlist('a1', '2022', [entry(1, same), entry(2, same)])]); await w.run()

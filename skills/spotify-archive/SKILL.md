@@ -1,6 +1,6 @@
 ---
 name: spotify-archive
-description: Update, search or answer questions from Chase's saved copy of his Spotify library on voyager's Warp Core drive, including the playlists he makes for every year and month (named 2022 and 2022.10), liked songs, albums, artists, podcasts and saved audio. Use when he asks to back up or archive Spotify, wants the audio for a playlist, asks what was in a playlist or when he added a song, or wants something that has gone from Spotify. Not for playing music.
+description: Update, search or answer questions from Chase's saved copy of their Spotify library on voyager's Warp Core drive, including the playlists they make for every year and month (named 2022 and 2022.10), liked songs, albums, artists, podcasts and saved audio. Use when Chase asks to back up or archive Spotify, wants the audio for a playlist, asks what was in a playlist or when a song was added, or wants something that has gone from Spotify. Not for playing music.
 allowed-tools: Bash, Read
 ---
 
@@ -42,15 +42,17 @@ spotDL as M4A, at about 128 kbps. Older MP3s in `/Volumes/Warp Core/archives/spo
 A long run takes hours, so run it in the background. It lists songs it couldn't find, and ones whose length differs from
 Spotify's, which may be the wrong version. It tries missing songs again each time.
 
-If downloads stop working, YouTube has probably changed something: run `pipx upgrade spotdl --include-deps` and try again.
+After several hundred songs, YouTube may ask it to "confirm you're not a bot" and refuse everything from this connection. The
+script stops by itself. Leave it for a day and run it again; don't use Chase's YouTube sign-in or another connection to get
+around it. If single videos still download but this doesn't, run `pipx upgrade spotdl --include-deps`.
 Keep the Spotify app out of spotDL, since Spotify's terms ban using an app to copy music.
 
 ## Signing in
 
-Spotify makes him approve the app again every 180 days. The script prints an address and waits for up to 12 hours, so run it
-in the background and give him the address. He signs in and approves it himself. The approval comes back to
+Spotify makes Chase approve the app again every 180 days. The script prints an address and waits for up to 12 hours, so run it
+in the background and give Chase the address, since only Chase can sign in and approve it. The approval comes back to
 `127.0.0.1:9900` on voyager, so it has to happen in a browser there. On another device the last page won't load, but its
-address still has what's needed: ask him for it, check that it starts with `http://127.0.0.1:9900/?code=`, and open it on
+address still has what's needed: ask Chase for it, check that it starts with `http://127.0.0.1:9900/?code=`, and open it on
 voyager with `curl`.
 
 The sign-in is kept in `~/.config/spotify-archive` on voyager. Never print it or put it in the repo, which is public.

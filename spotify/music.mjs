@@ -81,7 +81,7 @@ export async function saveMusic({ root, names = [], download, probe, earlier = a
     store()
     todo = todo.filter(([k]) => !saved(k))
   }
-  let empty = 0, stopped = false, round = 1
+  let stopped = false, round = 1
   const refused = new Set()
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH), got = await download(batch.map(([, e]) => e))
@@ -96,12 +96,11 @@ export async function saveMusic({ root, names = [], download, probe, earlier = a
     }
     store()
     log(`${Math.min(i + BATCH, todo.length)} of ${todo.length} done, ${count.downloaded} downloaded`)
-    // Two whole batches with nothing usually means YouTube has started refusing. Carrying on would only make that worse.
-    empty = got.files.size ? 0 : empty + 1
-    if (empty === 2 && i + BATCH < todo.length) { stopped = true; break }
+    // A whole batch with nothing usually means YouTube has begun refusing everything. Carrying on would only make that worse.
+    if (!got.files.size && batch.length === BATCH) { stopped = true; break }
     // YouTube sometimes refuses a song and then allows it a little later, so those get one more try at the end.
     if (i + BATCH >= todo.length && round === 1 && refused.size) {
-      todo = todo.filter(([k]) => refused.has(k)); i = -BATCH; empty = 0; round = 2
+      todo = todo.filter(([k]) => refused.has(k)); i = -BATCH; round = 2
       log(`Trying ${plural(todo.length, 'refused song')} again`)
     }
   }
@@ -150,7 +149,7 @@ async function main() {
   try {
     const r = await saveMusic({ root: archive, names: process.argv.slice(2), download, probe, earlier })
     console.log(`\n${r.total - r.missing.length} of ${plural(r.total, 'song')} saved: ${r.downloaded} downloaded and ${r.reused} reused this time`)
-    if (r.stopped) console.log('Stopped early, because nothing was coming through. Try again in a few hours. If it keeps happening, run: pipx upgrade spotdl --include-deps')
+    if (r.stopped) console.log('Stopped early, because nothing was coming through. YouTube blocks connections that download a lot, so leave it for a day, then run this again. If other videos download fine, run: pipx upgrade spotdl --include-deps')
     if (r.missing.length && !r.stopped) console.log(`Couldn't find:\n  ${r.missing.map((e) => `${e.artists.map((a) => a.name).join(', ')} - ${e.name}`).join('\n  ')}`)
     if (r.off.length) console.log(`Length differs from Spotify's, so these may be the wrong version:\n  ${r.off.map((s) => `${s.artists.join(', ')} - ${s.name} (${s.secondsOff > 0 ? '+' : ''}${s.secondsOff}s)`).join('\n  ')}`)
     return r.missing.length ? 1 : 0
