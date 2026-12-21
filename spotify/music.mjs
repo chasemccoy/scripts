@@ -101,8 +101,9 @@ export async function saveMusic({ root, names = [], limit = LIMIT, download, pro
     }
     store()
     log(`${Math.min(i + BATCH, todo.length)} of ${todo.length} done, ${count.downloaded} downloaded`)
-    // A whole batch with nothing usually means YouTube has begun refusing everything. Carrying on would only make that worse.
-    if (!got.files.size && batch.length === BATCH) { stopped = true; break }
+    // A batch where nothing arrives and most songs were found but refused means YouTube has begun refusing everything. Carrying
+    // on would only make that worse. Songs that simply aren't on YouTube don't count.
+    if (!got.files.size && batch.length === BATCH && batch.filter(([k]) => refused.has(k)).length > BATCH / 2) { stopped = true; break }
     // YouTube sometimes refuses a song and then allows it a little later, so those get one more try at the end.
     if (i + BATCH >= todo.length && round === 1 && refused.size) {
       todo = todo.filter(([k]) => refused.has(k)); i = -BATCH; round = 2

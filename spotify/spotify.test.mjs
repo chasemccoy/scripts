@@ -125,11 +125,11 @@ test('a renamed playlist moves to its new year and leaves nothing behind', async
 })
 
 // Stand-ins for spotDL and ffprobe. A song's file holds its own name, and anything in `lost` can't be found.
-function audio(w, { lost = [], seconds = 1 } = {}) {
+function audio(w, { lost = [], seconds = 1, why } = {}) {
   const calls = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incoming-'))
   const make = (name, ext = 'm4a') => { const f = path.join(dir, `${name}.${ext}`); fs.writeFileSync(f, name); return f }
   return { calls, make, run: (names = [], old = new Map()) => saveMusic({ root: w.root, names, log: () => {}, probe: async () => ({ seconds, source: 'https://music.youtube.com/x' }), earlier: async () => old,
-    download: async (songs) => { calls.push(songs.map((e) => e.name)); return { files: new Map(songs.filter((e) => !lost.includes(e.name)).map((e) => [e.uri.split(':').pop(), make(e.uri.split(':').pop())])), errors: new Map() } } }) }
+    download: async (songs) => { calls.push(songs.map((e) => e.name)); return { files: new Map(songs.filter((e) => !lost.includes(e.name)).map((e) => [e.uri.split(':').pop(), make(e.uri.split(':').pop())])), errors: new Map(why ? songs.filter((e) => lost.includes(e.name)).map((e) => [e.uri.split(':').pop(), why]) : []) } } }) }
 }
 test('audio is saved once per recording, for the yearly and monthly playlists', async () => {
   const w = world([playlist('a1', '2022', [entry(1), entry(2)]), playlist('b2', '2022.10', [entry(2), { ...entry(3), item: track(3, { external_ids: { isrc: 'ISRC1' } }) }]), playlist('c3', 'road trip', [entry(4)])]); await w.run()
@@ -155,7 +155,10 @@ test('songs that can\'t be found are noted in place and tried again', async () =
 })
 test('it stops when nothing is coming through', async () => {
   const w = world([playlist('a1', '2022', Array.from({ length: 28 }, (_, i) => entry(i + 1)).flatMap((e, i) => [e, { ...e, item: track(100 + i) }, { ...e, item: track(200 + i) }]))]); await w.run()
-  const a = audio(w, { lost: Array.from({ length: 300 }, (_, i) => `Song ${i}`) }); assert.equal((await a.run()).stopped, true); assert.equal(a.calls.length, 1)
+  const lost = Array.from({ length: 300 }, (_, i) => `Song ${i}`), a = audio(w, { lost, why: 'AudioProviderError: YT-DLP download error' })
+  assert.equal((await a.run()).stopped, true); assert.equal(a.calls.length, 1)
+  // Songs that aren't on YouTube are no reason to stop.
+  const b = audio(w, { lost, why: 'LookupError: No results found' }), r = await b.run(); assert.equal(r.stopped, false); assert.equal(b.calls.flat().length, r.missing.length)
 })
 test('two recordings with the same name and album keep separate files', async () => {
   const same = { name: 'Same', artists: [{ name: 'A' }], album: { name: 'B', images: [] } }, w = world([playlist('a1', '2022', [entry(1, same), entry(2, same)])]); await w.run()
