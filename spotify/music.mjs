@@ -3,6 +3,7 @@
 // that plays its songs in order. Run update.mjs first. It can be stopped and run again, and only fetches what's missing.
 //   node music.mjs                yearly and monthly playlists
 //   node music.mjs "road trip"    those, and other playlists by name
+//   node music.mjs --limit=100    try fewer songs than usual
 // Songs come from YouTube through spotDL, as M4A so they're saved without being converted. spotDL gets every detail from
 // the archive and runs with an empty settings folder, so it never uses the Spotify app or its sign-in.
 import { execFile, spawn } from 'node:child_process'
@@ -16,6 +17,8 @@ import { fileName, folder, lock, plural, readJson, root as archive, write, write
 const CACHE = path.join(os.homedir(), 'Library/Caches/spotify-archive')
 const EARLIER = '/Volumes/Warp Core/archives/spotdl'
 const BATCH = 20
+// YouTube blocked this connection for a day after about 650 songs in one go, so a run stays well under that.
+const LIMIT = 300
 const id = (uri) => uri?.split(':').pop()
 // The same recording often appears on several releases. Its ISRC is the same on all of them, so it's saved once.
 export const songKey = (e) => e.isrc ?? e.uri
@@ -44,7 +47,7 @@ export function playlistFile(p, songs) {
   return lines.join('\n') + '\n'
 }
 
-export async function saveMusic({ root, names = [], download, probe, earlier = async () => new Map(), log = console.log }) {
+export async function saveMusic({ root, names = [], limit = LIMIT, download, probe, earlier = async () => new Map(), log = console.log }) {
   const state = readJson(path.join(root, 'state.json')), indexFile = path.join(root, 'music/index.json'), index = readJson(indexFile, { songs: {}, missing: {} })
   if (!state) throw new Error('There are no saved playlists yet. Run update.mjs first.')
   const wanted = new Set(names.map((n) => n.toLowerCase()))
@@ -81,6 +84,8 @@ export async function saveMusic({ root, names = [], download, probe, earlier = a
     store()
     todo = todo.filter(([k]) => !saved(k))
   }
+  // Songs that haven't been tried go first, so ones that can't be found don't use up the run.
+  todo = todo.sort(([a], [b]) => Boolean(index.missing[a]) - Boolean(index.missing[b])).slice(0, limit)
   let stopped = false, round = 1
   const refused = new Set()
   for (let i = 0; i < todo.length; i += BATCH) {
@@ -105,7 +110,8 @@ export async function saveMusic({ root, names = [], download, probe, earlier = a
     }
   }
   store()
-  return { ...count, stopped, total: all.size, missing: [...all].filter(([k]) => !saved(k)).map(([, e]) => e), off: [...all.keys()].map((k) => index.songs[k]).filter((s) => s?.secondsOff) }
+  const left = [...all].filter(([k]) => !saved(k))
+  return { ...count, stopped, total: all.size, missing: left.filter(([k]) => index.missing[k]).map(([, e]) => e), untried: left.filter(([k]) => !index.missing[k]).length, off: [...all.keys()].map((k) => index.songs[k]).filter((s) => s?.secondsOff) }
 }
 
 const run = promisify(execFile)
@@ -127,10 +133,10 @@ async function download(songs) {
   const bin = process.env.SPOTDL ?? path.join(os.homedir(), '.local/bin/spotdl')
   let text = ''
   await new Promise((resolve, reject) => {
-    const p = spawn(bin, ['download', list, '--format', 'm4a', '--bitrate', 'disable', '--output', path.join(out, '{track-id}.{output-ext}'), '--threads', '4', '--simple-tui', '--save-errors', errors,
+    const p = spawn(bin, ['download', list, '--format', 'm4a', '--bitrate', 'disable', '--output', path.join(out, '{track-id}.{output-ext}'), '--threads', '2', '--simple-tui', '--save-errors', errors,
       // YouTube makes yt-dlp run some JavaScript, and refuses many of the downloads if it can't. This lets it use Node.
       `--yt-dlp-args=--js-runtimes 'node:${process.execPath}'`], { cwd: CACHE, env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
-    // Twenty songs take a couple of minutes. A batch that's still going after twenty has got stuck.
+    // Twenty songs take a few minutes. A batch that's still going after twenty has got stuck.
     const timer = setTimeout(() => p.kill(), 20 * 60000)
     for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text = (text + d).slice(-200000) })
     p.on('error', (e) => reject(e.code === 'ENOENT' ? new Error('spotDL isn\'t installed. Run: pipx install --python python3.13 spotdl') : e))
@@ -147,12 +153,15 @@ async function main() {
   const release = lock(archive)
   if (!release) { console.log('Already running.'); return 1 }
   try {
-    const r = await saveMusic({ root: archive, names: process.argv.slice(2), download, probe, earlier })
-    console.log(`\n${r.total - r.missing.length} of ${plural(r.total, 'song')} saved: ${r.downloaded} downloaded and ${r.reused} reused this time`)
+    const args = process.argv.slice(2), limit = args.find((a) => a.startsWith('--limit'))
+    if (limit && !/^--limit=[1-9]\d*$/.test(limit)) throw new Error('Write the limit as --limit=100')
+    const r = await saveMusic({ root: archive, names: args.filter((a) => a !== limit), limit: limit ? Number(limit.split('=')[1]) : LIMIT, download, probe, earlier })
+    console.log(`\n${r.total - r.missing.length - r.untried} of ${plural(r.total, 'song')} saved: ${r.downloaded} downloaded and ${r.reused} reused this time`)
     if (r.stopped) console.log('Stopped early, because nothing was coming through. YouTube blocks connections that download a lot, so leave it for a day, then run this again. If other videos download fine, run: pipx upgrade spotdl --include-deps')
+    if (r.untried) console.log(`${plural(r.untried, 'song')} not tried yet.${r.stopped ? '' : ' That\'s enough for one day, so YouTube doesn\'t block this connection. Run it again tomorrow.'}`)
     if (r.missing.length && !r.stopped) console.log(`Couldn't find:\n  ${r.missing.map((e) => `${e.artists.map((a) => a.name).join(', ')} - ${e.name}`).join('\n  ')}`)
     if (r.off.length) console.log(`Length differs from Spotify's, so these may be the wrong version:\n  ${r.off.map((s) => `${s.artists.join(', ')} - ${s.name} (${s.secondsOff > 0 ? '+' : ''}${s.secondsOff}s)`).join('\n  ')}`)
-    return r.missing.length ? 1 : 0
+    return r.missing.length || r.untried ? 1 : 0
   } finally { release() }
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().then((code) => { process.exitCode = code }, (error) => { console.error(error.message); process.exitCode = 1 })

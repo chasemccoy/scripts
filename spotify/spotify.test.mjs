@@ -187,3 +187,10 @@ test('a song YouTube refuses gets one more try', async () => {
   } })
   assert.deepEqual(calls, [['Song 1', 'Song 2', 'Song 3'], ['Song 2', 'Song 3']]); assert.equal(r.downloaded, 2); assert.equal(r.missing.length, 1)
 })
+test('a run stops at its limit, and the next one starts with songs not tried yet', async () => {
+  const w = world([playlist('a1', '2022', [entry(1), entry(2), entry(3)])]); await w.run()
+  const a = audio(w, { lost: ['Song 1'] }), run = () => saveMusic({ root: w.root, limit: 2, log: () => {}, probe: async () => ({ seconds: 1 }), download: async (songs) => { a.calls.push(songs.map((e) => e.name)); const i = (e) => e.uri.split(':').pop(); return { files: new Map(songs.filter((e) => e.name !== 'Song 1').map((e) => [i(e), a.make(i(e))])), errors: new Map() } } })
+  const one = await run(), two = await run()
+  assert.deepEqual([one.downloaded, one.missing.length, one.untried], [1, 1, 1]); assert.deepEqual([two.downloaded, two.untried], [1, 0])
+  assert.deepEqual(a.calls, [['Song 1', 'Song 2'], ['Song 3', 'Song 1']])
+})

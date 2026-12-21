@@ -39,10 +39,10 @@ added, what's gone from Spotify and any problems it printed.
 
 `music.mjs` keeps each recording once and gives each playlist an `.m3u8` file that plays it. Songs come from YouTube through
 spotDL as M4A, at about 128 kbps. Older MP3s in `/Volumes/Warp Core/archives/spotdl` are reused where the recording matches.
-A long run takes hours, so run it in the background. It lists songs it couldn't find, and ones whose length differs from
+A run tries up to 300 songs and can take an hour or two, so run it in the background, and no more than once a day. It lists songs it couldn't find, and ones whose length differs from
 Spotify's, which may be the wrong version. It tries missing songs again each time.
 
-After several hundred songs, YouTube may ask it to "confirm you're not a bot" and refuse everything from this connection. The
+After about 650 songs in one go, YouTube may ask it to "confirm you're not a bot" and refuse everything from this connection. The
 script stops by itself. Leave it for a day and run it again; don't use Chase's YouTube sign-in or another connection to get
 around it. If single videos still download but this doesn't, run `pipx upgrade spotdl --include-deps`.
 Keep the Spotify app out of spotDL, since Spotify's terms ban using an app to copy music.
