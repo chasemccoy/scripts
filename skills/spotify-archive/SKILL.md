@@ -38,8 +38,8 @@ added, what's gone from Spotify and any problems it printed.
 ## Audio
 
 `music.mjs` keeps each recording once and gives each playlist an `.m3u8` file that plays it. Songs come from YouTube through
-spotDL as M4A, at about 128 kbps. `/Volumes/Warp Core/archives/spotdl/albums` holds 39 older
-albums as MP3s. Most of those songs aren't in this archive, and the script can't match them because they have no ISRC, so keep them.
+spotDL as M4A, at about 128 kbps. `music/` also has 39 whole albums saved in July 2026,
+as MP3s, each with an `.m3u8` in its folder. They were added once by hand, and the script leaves them alone.
 A run tries up to 300 songs and can take an hour or two, so run it in the background, and no more than once a day. It lists songs it couldn't find, and ones whose length differs from
 Spotify's, which may be the wrong version. It tries missing songs again each time.
 

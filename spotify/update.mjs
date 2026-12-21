@@ -166,6 +166,7 @@ A copy of a Spotify library: every playlist, plus liked songs, albums, artists a
 - \`library/\` has liked songs, albums, artists, podcasts, saved episodes and audiobooks.
 - \`music/\` has the audio, one copy of each song, sorted by artist and album. A playlist with audio also has an \`.m3u8\`
   that plays its songs in order from here. \`music/index.json\` says where each song came from and what couldn't be found.
+  39 whole albums saved in July 2026 are in there too, each with an \`.m3u8\` in its folder that plays it in order.
 - \`versions/\` has the earlier copy of anything that lost songs or was reordered. The date is when that copy was saved. Added
   songs don't make a new version, since every song has the date it was added. Renamed playlists list their \`earlierNames\`.
 - \`state.json\` is how the script knows what changed.

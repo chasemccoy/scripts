@@ -15,7 +15,6 @@ import { promisify } from 'node:util'
 import { fileName, folder, lock, plural, readJson, root as archive, write, writeJson } from './lib.mjs'
 
 const CACHE = path.join(os.homedir(), 'Library/Caches/spotify-archive')
-const EARLIER = '/Volumes/Warp Core/archives/spotdl'
 const BATCH = 20
 // YouTube blocked this connection for a day after about 650 songs in one go, so a run stays well under that.
 const LIMIT = 300
@@ -47,7 +46,7 @@ export function playlistFile(p, songs) {
   return lines.join('\n') + '\n'
 }
 
-export async function saveMusic({ root, names = [], limit = LIMIT, download, probe, earlier = async () => new Map(), log = console.log }) {
+export async function saveMusic({ root, names = [], limit = LIMIT, download, probe, log = console.log }) {
   const state = readJson(path.join(root, 'state.json')), indexFile = path.join(root, 'music/index.json'), index = readJson(indexFile, { songs: {}, missing: {} })
   if (!state) throw new Error('There are no saved playlists yet. Run update.mjs first.')
   const wanted = new Set(names.map((n) => n.toLowerCase()))
@@ -57,18 +56,18 @@ export async function saveMusic({ root, names = [], limit = LIMIT, download, pro
   for (const p of lists) for (const e of p.items) if (e.type === 'track' && !e.local && e.name && e.artists.length && !all.has(songKey(e))) all.set(songKey(e), e)
   const saved = (k) => index.songs[k] && fs.existsSync(path.join(root, index.songs[k].file))
   const files = new Set(Object.values(index.songs).map((s) => s.file.toLowerCase().replace(/\.\w+$/, '')))
-  const count = { reused: 0, downloaded: 0 }
+  const count = { downloaded: 0 }
 
-  async function keep(k, e, file, move, details) {
+  async function keep(k, e, file, details) {
     let rel = index.songs[k]?.file.replace(/\.\w+$/, '') ?? songPath(e)
     if (!index.songs[k] && files.has(rel.toLowerCase())) rel += ` (${k.split(':').pop()})`
     files.add(rel.toLowerCase())
     rel += path.extname(file)
     const to = path.join(root, rel), { seconds } = await probe(file)
     fs.mkdirSync(path.dirname(to), { recursive: true })
-    // On the same drive this copy shares its space with the original, so it takes up nothing extra.
-    fs.copyFileSync(file, to, fs.constants.COPYFILE_FICLONE)
-    if (move) fs.rmSync(file)
+    // The cache and the archive are on different drives, so this can't be a rename.
+    fs.copyFileSync(file, to)
+    fs.rmSync(file)
     const off = Math.round(seconds - e.durationMs / 1000)
     index.songs[k] = { file: rel, name: e.name, artists: e.artists.map((a) => a.name), uri: e.uri, ...details, saved: new Date().toLocaleDateString('sv'), ...(Math.abs(off) > 5 ? { secondsOff: off } : {}) }
     delete index.missing[k]
@@ -77,13 +76,6 @@ export async function saveMusic({ root, names = [], limit = LIMIT, download, pro
 
   let todo = [...all].filter(([k]) => !saved(k))
   log(`${plural(all.size, 'song')} in ${plural(lists.length, 'playlist')}, ${todo.length} still to save`)
-  if (todo.length) {
-    const have = await earlier()
-    for (const [k, e] of todo) if (have.has(e.isrc)) { const h = have.get(e.isrc); await keep(k, e, h.file, false, { source: h.source, from: 'earlier download' }); count.reused++ }
-    if (count.reused) log(`${count.reused} reused from earlier downloads`)
-    store()
-    todo = todo.filter(([k]) => !saved(k))
-  }
   // Songs that haven't been tried go first, so ones that can't be found don't use up the run.
   todo = todo.sort(([a], [b]) => Boolean(index.missing[a]) - Boolean(index.missing[b])).slice(0, limit)
   let stopped = false, round = 1
@@ -92,7 +84,7 @@ export async function saveMusic({ root, names = [], limit = LIMIT, download, pro
     const batch = todo.slice(i, i + BATCH), got = await download(batch.map(([, e]) => e))
     for (const [k, e] of batch) {
       const file = got.files.get(id(e.uri))
-      if (file) { await keep(k, e, file, true, { source: (await probe(file)).source, from: 'YouTube' }); count.downloaded++ }
+      if (file) { await keep(k, e, file, { source: (await probe(file)).source, from: 'YouTube' }); count.downloaded++ }
       else {
         const why = got.errors.get(id(e.uri)) ?? 'nothing close enough was found'
         if (/download error/i.test(why)) refused.add(k)
@@ -117,14 +109,9 @@ export async function saveMusic({ root, names = [], limit = LIMIT, download, pro
 
 const run = promisify(execFile)
 async function probe(file) {
-  const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:format_tags=TSRC,comment', '-of', 'json', file])
+  const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:format_tags=comment', '-of', 'json', file])
   const { duration, tags = {} } = JSON.parse(stdout).format
-  return { seconds: Number(duration), isrc: tags.TSRC, source: tags.comment }
-}
-async function earlier() {
-  const found = new Map(), files = fs.existsSync(EARLIER) ? fs.readdirSync(EARLIER, { recursive: true }).filter((f) => f.endsWith('.mp3') && !path.basename(f).startsWith('._')).map((f) => path.join(EARLIER, f)) : []
-  await Promise.all(Array.from({ length: 6 }, async () => { for (let f; (f = files.pop());) { try { const p = await probe(f); if (p.isrc) found.set(p.isrc, { file: f, source: p.source }) } catch {} } }))
-  return found
+  return { seconds: Number(duration), source: tags.comment }
 }
 async function download(songs) {
   const home = path.join(CACHE, 'spotdl'), out = path.join(CACHE, 'incoming'), list = path.join(CACHE, 'batch.spotdl'), errors = path.join(CACHE, 'errors.txt')
@@ -156,8 +143,8 @@ async function main() {
   try {
     const args = process.argv.slice(2), limit = args.find((a) => a.startsWith('--limit'))
     if (limit && !/^--limit=[1-9]\d*$/.test(limit)) throw new Error('Write the limit as --limit=100')
-    const r = await saveMusic({ root: archive, names: args.filter((a) => a !== limit), limit: limit ? Number(limit.split('=')[1]) : LIMIT, download, probe, earlier })
-    console.log(`\n${r.total - r.missing.length - r.untried} of ${plural(r.total, 'song')} saved: ${r.downloaded} downloaded and ${r.reused} reused this time`)
+    const r = await saveMusic({ root: archive, names: args.filter((a) => a !== limit), limit: limit ? Number(limit.split('=')[1]) : LIMIT, download, probe })
+    console.log(`\n${r.total - r.missing.length - r.untried} of ${plural(r.total, 'song')} saved: ${r.downloaded} downloaded this time`)
     if (r.stopped) console.log('Stopped early, because nothing was coming through. YouTube blocks connections that download a lot, so leave it for a day, then run this again. If other videos download fine, run: pipx upgrade spotdl --include-deps')
     if (r.untried) console.log(`${plural(r.untried, 'song')} not tried yet.${r.stopped ? '' : ' That\'s enough for one day, so YouTube doesn\'t block this connection. Run it again tomorrow.'}`)
     if (r.missing.length && !r.stopped) console.log(`Couldn't find:\n  ${r.missing.map((e) => `${e.artists.map((a) => a.name).join(', ')} - ${e.name}`).join('\n  ')}`)

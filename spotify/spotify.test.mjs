@@ -128,7 +128,7 @@ test('a renamed playlist moves to its new year and leaves nothing behind', async
 function audio(w, { lost = [], seconds = 1, why } = {}) {
   const calls = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incoming-'))
   const make = (name, ext = 'm4a') => { const f = path.join(dir, `${name}.${ext}`); fs.writeFileSync(f, name); return f }
-  return { calls, make, run: (names = [], old = new Map()) => saveMusic({ root: w.root, names, log: () => {}, probe: async () => ({ seconds, source: 'https://music.youtube.com/x' }), earlier: async () => old,
+  return { calls, make, run: (names = []) => saveMusic({ root: w.root, names, log: () => {}, probe: async () => ({ seconds, source: 'https://music.youtube.com/x' }),
     download: async (songs) => { calls.push(songs.map((e) => e.name)); return { files: new Map(songs.filter((e) => !lost.includes(e.name)).map((e) => [e.uri.split(':').pop(), make(e.uri.split(':').pop())])), errors: new Map(why ? songs.filter((e) => lost.includes(e.name)).map((e) => [e.uri.split(':').pop(), why]) : []) } } }) }
 }
 test('audio is saved once per recording, for the yearly and monthly playlists', async () => {
@@ -140,11 +140,6 @@ test('audio is saved once per recording, for the yearly and monthly playlists', 
   await a.run(); assert.equal(a.calls.length, 1)
   assert.equal((await a.run(['Road trip'])).downloaded, 1); assert.ok(w.has('playlists/other/road trip.m3u8'))
   await assert.rejects(a.run(['nope']), /No playlist called nope/)
-})
-test('earlier downloads are reused and left where they were', async () => {
-  const w = world([playlist('a1', '2022', [entry(1), entry(2)])]); await w.run()
-  const a = audio(w), old = a.make('old', 'mp3'), r = await a.run([], new Map([['ISRC1', { file: old }]]))
-  assert.deepEqual([r.reused, r.downloaded], [1, 1]); assert.ok(fs.existsSync(old)); assert.ok(w.has('music/Artist 1/Album 1/Song 1.mp3'))
 })
 test('songs that can\'t be found are noted in place and tried again', async () => {
   const w = world([playlist('a1', '2022', [entry(1), entry(2)])]); await w.run()
