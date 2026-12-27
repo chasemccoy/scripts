@@ -55,6 +55,7 @@ https://web.archive.org/web/20090615/http://example.com/   # a pasted Wayback UR
 --no-keep-js            # forbid that
 --overwrite             # replace the latest (or, for a Wayback capture, that version) instead of keeping history
 --no-llm / --static / --playwright / --plan plan.json   # heuristics only / force a backend / replay a plan
+amber verify [<slug>]   # check saved archives for live loads and missing files (also: amber-voyager verify)
 amber index             # rebuild the library index (also: amber-voyager index)
 ```
 
@@ -79,7 +80,7 @@ into `versions/` (the run says "filed as a version").
 ## Reporting back
 
 Surface the useful bits from the run: assets localised, `assetErrors`, junk
-removed, media downloaded, whether keep-js kicked in, and — for Wayback — which
+removed, media downloaded, the self-check result, whether keep-js kicked in, and — for Wayback — which
 capture was actually served. Then give the path (local) or the
 `https://archive.chsmc.tools/<slug>/` URL (voyager).
 
