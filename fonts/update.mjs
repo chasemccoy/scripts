@@ -175,7 +175,7 @@ if (args.includes('--receive')) await receive()
 else {
   try {
     const dryRun = args.includes('--dry-run')
-    const onVoyager = os.userInfo().username === 'voyager' || process.env.FONT_ARCHIVE_HOST === 'here'
+    const onVoyager = process.env.FONT_ARCHIVE_HOST ? HOST === 'here' : os.userInfo().username === 'voyager'
     const found = installed(onVoyager ? 'voyager' : 'macbook', folders)
     if (!onVoyager) saveCache()
     const text = onVoyager
