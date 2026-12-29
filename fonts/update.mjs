@@ -147,9 +147,10 @@ async function send(found, dryRun) {
   if (files.length) console.error(`Sending ${files.length} fonts to voyager…`)
   const result = answer()
   result.catch(() => {})
+  const exited = once(child, 'exit')
   for (const file of files) {
     if (child.exitCode !== null || child.stdin.destroyed) break
-    if (!child.stdin.write(fs.readFileSync(file))) await Promise.race([once(child.stdin, 'drain'), once(child, 'exit')])
+    if (!child.stdin.write(fs.readFileSync(file))) await Promise.race([new Promise((resolve) => child.stdin.once('drain', resolve)), exited])
   }
   goodbye()
   return (await result).report

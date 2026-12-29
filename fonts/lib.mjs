@@ -266,6 +266,7 @@ export function apply(root, { keep, instead, aside, wanted }, { found = [], toda
     postscript: font.postscript,
     version: versionText(font),
     weight: font.weight,
+    width: font.width, // 1 to 9, where 5 is normal
     italic: font.italic,
     axes: isVariable(font) ? Object.fromEntries(font.axes.map((a) => [a.tag.trim(), [a.min, a.max]])) : undefined,
     fonts: font.faces > 1 ? font.faces : undefined,
