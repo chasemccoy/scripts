@@ -1,0 +1,5 @@
+#!/bin/bash
+# font-archive — keep the best copy of every installed font on voyager's Warp Core drive.
+# See ~/Repositories/scripts/fonts/update.mjs, or run `font-archive --help`.
+set -euo pipefail
+exec "$HOME/.nvm/versions/node/v24.13.0/bin/node" "$HOME/Repositories/scripts/fonts/update.mjs" "$@"

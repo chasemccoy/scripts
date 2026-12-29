@@ -1,0 +1,13 @@
+{
+  "name": "font-archive",
+  "private": true,
+  "type": "module",
+  "description": "Keeps the best copy of every installed font in /Volumes/Warp Core/fonts, when run by hand",
+  "scripts": {
+    "test": "node --test",
+    "update": "node update.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
