@@ -7,7 +7,8 @@ allowed-tools: Bash, Read
 # Font archive
 
 `/Volumes/Warp Core/fonts` on voyager has one folder per family. `README.md` there lists the families, and `index.json` has
-each file's family, style, version, weight, axes, size, the Macs it was found on and the day it was added.
+each file's family, style, version, weight, axes, size, the Macs it was found on and the day it was added. `state.json` has when
+a run last finished, on either Mac, which Bridge shows on its Archives page.
 
 ## Updating
 

@@ -53,10 +53,11 @@ function setup(t) {
     return { ...result, out: result.stdout + result.stderr }
   }
   const files = () => fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(root, path.join(e.parentPath, e.name))).sort()
-  const fonts = () => files().filter((f) => !['index.json', 'README.md'].includes(f))
-  const state = () => files().map((f) => { const s = fs.statSync(path.join(root, f)); return [f, s.size, s.mtimeMs, s.ino].join() })
+  const fonts = () => files().filter((f) => !['index.json', 'state.json', 'README.md'].includes(f))
+  // Everything but the date of the last run, which is the one thing that always changes.
+  const state = () => files().filter((f) => f !== 'state.json').map((f) => { const s = fs.statSync(path.join(root, f)); return [f, s.size, s.mtimeMs, s.ino].join() })
   const put = (where, name, data) => { const file = path.join(dir, where, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data) }
-  return { dir, root, run, fonts, state, put, index: () => JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')) }
+  return { dir, root, run, fonts, state, put, index: () => JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')), lastRun: () => JSON.parse(fs.readFileSync(path.join(root, 'state.json'), 'utf8')).lastRun }
 }
 
 const read = (options) => { const { chars, ...rest } = readFonts(font(options))[0]; return { ...rest, faces: 1, ext: 'otf', sha: JSON.stringify(options), chars: ranges(chars), characters: chars.size } }
@@ -129,6 +130,25 @@ test('merges both Macs, and a second run changes nothing', (t) => {
     assert.match(again.out, /nothing changed/)
     assert.deepEqual(state(), before)
   }
+})
+
+test('writes down when a run last finished, from either Mac, and not when it only looked or failed', (t) => {
+  const { root, run, put, lastRun } = setup(t)
+  put('macbook', 'a.otf', font({ family: 'Foo' }))
+  run('macbook', '--dry-run')
+  assert.ok(!fs.existsSync(path.join(root, 'state.json')))
+  let before = new Date().toISOString()
+  for (const machine of ['macbook', 'voyager', 'macbook']) {
+    const result = run(machine)
+    assert.equal(result.status, 0, result.out)
+    assert.doesNotMatch(result.out, /state\.json/) // it isn't taken for a font that can't be read
+    assert.ok(lastRun() > before, `${lastRun()} > ${before}`)
+    before = lastRun()
+  }
+  run('macbook', '--dry-run')
+  put('drive/fonts', '.updating', String(process.pid))
+  assert.equal(run('macbook').status, 1)
+  assert.equal(lastRun(), before)
 })
 
 test('a better copy moves the old one aside, and uninstalled fonts stay', (t) => {

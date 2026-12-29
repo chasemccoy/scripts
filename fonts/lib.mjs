@@ -187,7 +187,7 @@ export function plan(root, found, cache) {
   // The archive's own copy comes first, so that it's the one kept when the same file is on a Mac too.
   const { keep, instead } = choose([...archived, ...found])
   const kept = new Set(keep)
-  const ours = /(^|\/)(index\.json|README\.md)$/
+  const ours = /(^|\/)(index\.json|state\.json|README\.md)$/
   return {
     keep, instead, archived,
     wanted: keep.filter((font) => !font.archived),
@@ -281,6 +281,9 @@ export function apply(root, { keep, instead, aside, wanted }, { found = [], toda
   return index
 }
 
+/** Writes down when a run finished. It's the only thing that changes when nothing else has, so it has a file of its own. */
+export const finished = (root, when = new Date()) => write(path.join(root, 'state.json'), JSON.stringify({ lastRun: when.toISOString() }, null, 2) + '\n')
+
 function readme(index) {
   const families = Map.groupBy(index, (entry) => entry.family)
   const rows = [...families].sort(([a], [b]) => a.localeCompare(b, 'en')).map(([family, fonts]) => {
@@ -296,7 +299,7 @@ Run \`font-archive\` on the MacBook to bring in new fonts from both Macs. On voy
 times, and it never deletes a font: when a better copy arrives, the old one moves to \`${ASIDE}/\`. A font that's put in
 this folder by hand is filed and compared like any other. The code is in \`~/Repositories/scripts/fonts\`.
 
-\`index.json\` has the details of each file, with the Macs it was found on and the day it was added.
+\`index.json\` has the details of each file, with the Macs it was found on and the day it was added. \`state.json\` has when a run last finished.
 
 | Family | Files | Axes | Version |
 | --- | --- | --- | --- |

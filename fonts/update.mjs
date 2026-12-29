@@ -14,7 +14,7 @@ import { once } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply, lock, place, plan, scan, stage, versionText } from './lib.mjs'
+import { apply, finished, lock, place, plan, scan, stage, versionText } from './lib.mjs'
 
 const PROTOCOL = 1 // raise it when what the two Macs say to each other changes
 const ROOT = process.env.FONT_ARCHIVE ?? '/Volumes/Warp Core/fonts'
@@ -50,7 +50,10 @@ async function update({ fonts, problems }, { dryRun, fetch, ask = () => {} }) {
     const needed = dryRun ? [] : todo.wanted
     ask(needed)
     for (const font of needed) stage(ROOT, font, await fetch(font))
-    if (!dryRun) apply(ROOT, todo, { found: fonts, today: new Date().toLocaleDateString('sv') })
+    if (!dryRun) {
+      apply(ROOT, todo, { found: fonts, today: new Date().toLocaleDateString('sv') })
+      finished(ROOT)
+    }
     return report(todo, fonts, [...problems, ...todo.problems.map((p) => ({ ...p, on: 'the archive' }))], dryRun)
   } finally { unlock() }
 }
