@@ -21,7 +21,7 @@ const download = (plays, { total = plays.length, user = 'someone', perPage = 2 }
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lastfm-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const run = (buffer, name = 'history.json', now = '2026-12-30T12:00:00Z') => importDownload({ root, buffer, name, now: new Date(now), log: () => {} })
+  const run = (buffer, name = 'history.json', now = '2026-12-30T12:00:00Z') => { const { unknown, ...r } = importDownload({ root, buffer, name, now: new Date(now), log: () => {} }); return r }
   const json = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8')), text = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
   const files = () => fs.readdirSync(root, { recursive: true }).filter((f) => fs.statSync(path.join(root, f)).isFile()).sort()
   const state = () => files().map((f) => { const s = fs.statSync(path.join(root, f)); return [f, s.size, s.mtimeMs, s.ino].join() })
@@ -32,7 +32,7 @@ test('files plays by month in Chicago, with the ones that have no date apart', (
   const { run, json, text, files, root } = setup(t)
   // 3 AM UTC on June 1 is still May 31 in Chicago.
   const buffer = download([play('2024-06-01T12:00:00Z', 'B | side'), play('2024-06-01T03:00:00Z'), play(2, 'Old'), play(1, 'Older')])
-  assert.deepEqual(run(buffer), { plays: 4, added: 4, gone: 0, known: false })
+  assert.deepEqual(run(buffer), { plays: 4, doubles: 0, added: 4, gone: 0, known: false })
   assert.deepEqual(files().filter((f) => f.startsWith('scrobbles')), ['scrobbles/2024/2024.05.json', 'scrobbles/2024/2024.05.md', 'scrobbles/2024/2024.06.json', 'scrobbles/2024/2024.06.md', 'scrobbles/undated.json', 'scrobbles/undated.md'])
   assert.deepEqual(json('scrobbles/2024/2024.05.json'), [{ at: '2024-06-01T03:00:00Z', name: 'Song', artist: 'Artist', album: 'Album', mbid: { artist: 'artist-id' } }])
   assert.match(text('scrobbles/2024/2024.06.md'), /\| 2024-06-01 07:00 \| B \\\| side \|/)
@@ -45,8 +45,8 @@ test('running it again with the same download changes nothing', (t) => {
   const { run, state } = setup(t), buffer = download([play('2024-06-02T12:00:00Z'), play('2024-05-01T12:00:00Z')])
   run(buffer)
   const before = state()
-  assert.deepEqual(run(buffer, 'another name.json', '2027-01-01T00:00:00Z'), { plays: 2, added: 0, gone: 0, known: true })
-  assert.deepEqual(run(gzipSync(buffer), 'history.json.gz'), { plays: 2, added: 0, gone: 0, known: true })
+  assert.deepEqual(run(buffer, 'another name.json', '2027-01-01T00:00:00Z'), { plays: 2, doubles: 0, added: 0, gone: 0, known: true })
+  assert.deepEqual(run(gzipSync(buffer), 'history.json.gz'), { plays: 2, doubles: 0, added: 0, gone: 0, known: true })
   assert.deepEqual(state(), before)
 })
 
@@ -54,7 +54,7 @@ test('a later download only adds what is new, and an older one afterwards takes 
   const { run, json, state } = setup(t)
   const first = [play('2024-06-02T12:00:00Z'), play('2024-05-01T12:00:00Z')], second = [play('2024-07-01T12:00:00Z', 'New'), ...first]
   run(download(first))
-  assert.deepEqual(run(download(second), 'history.json'), { plays: 3, added: 1, gone: 0, known: false })
+  assert.deepEqual(run(download(second), 'history.json'), { plays: 3, doubles: 0, added: 1, gone: 0, known: false })
   assert.equal(json('state.json').imports[1].file, 'downloads/history (2).json.gz')
   const before = state()
   assert.equal(run(download(first)).plays, 3)
@@ -65,7 +65,7 @@ test('plays that are gone from Last.fm are kept apart, and a new album name is j
   const { run, json } = setup(t)
   run(download([play('2024-06-03T12:00:00Z'), play('2024-06-02T12:00:00Z', 'Mispelled'), play('2024-06-01T12:00:00Z')]))
   const fixed = [play('2024-06-03T12:00:00Z', 'Song', 'Artist', 'Album (Deluxe)'), play('2024-06-02T12:00:00Z', 'Misspelled'), play('2024-06-01T12:00:00Z')]
-  assert.deepEqual(run(download(fixed), 'fixed.json'), { plays: 3, added: 1, gone: 1, known: false })
+  assert.deepEqual(run(download(fixed), 'fixed.json'), { plays: 3, doubles: 0, added: 1, gone: 1, known: false })
   assert.deepEqual(json('scrobbles/2024/2024.06.json').map((s) => [s.name, s.album]), [['Song', 'Album'], ['Misspelled', 'Album'], ['Song', 'Album (Deluxe)']])
   assert.deepEqual(json('removed.json').map((s) => [s.name, s.goneSince]), [['Mispelled', '2026-12-30']])
 })

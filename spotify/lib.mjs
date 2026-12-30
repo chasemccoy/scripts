@@ -17,13 +17,14 @@ export function lock(root) {
 }
 
 export const readJson = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch (error) { if (error.code === 'ENOENT') return fallback; throw error } }
-// Files are only touched when what's in them changes, so running twice in a row leaves the archive exactly as it was.
+// Files are only touched when what's in them changes, so running twice in a row leaves the archive exactly as it was. Says if it did.
 export const write = (file, data) => {
   const bytes = Buffer.from(data)
-  if (fs.existsSync(file) && fs.readFileSync(file).equals(bytes)) return
+  if (fs.existsSync(file) && fs.readFileSync(file).equals(bytes)) return false
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(`${file}.tmp`, bytes)
   fs.renameSync(`${file}.tmp`, file)
+  return true
 }
 export const writeJson = (file, data) => write(file, JSON.stringify(data, null, 2) + '\n')
 // Dates in the readable files are in this Mac's time zone. The JSON keeps Spotify's own UTC times.
