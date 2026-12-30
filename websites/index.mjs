@@ -14,7 +14,7 @@ export function writeIndex(library) {
   }).filter((s) => s.versions.length).sort((a, b) => a.versions[0].at.localeCompare(b.versions[0].at))
   const card = (s, v) => {
     const home = (v.pages.find((p) => p.file === 'index.html') ?? v.pages[0]).file, shot = path.join(s.dir, 'screenshots', v.name, 'home.jpg')
-    return `<li><a href="${esc(encodeURI(`${s.dir}/versions/${v.name}/${home}`))}">${fs.existsSync(path.join(library, shot)) ? `<img src="${esc(encodeURI(shot))}" alt="" loading="lazy">` : '<span></span>'}<strong>${esc(day(v.at))}</strong></a><p>${esc(v.about)}</p><p>${v.pages.length} pages, ${v.built ? `rebuilt from ${esc(v.built)} on GitHub` : 'from the Wayback Machine'}</p></li>`
+    return `<li><a href="${esc(encodeURI(`${s.dir}/versions/${v.name}/${home}`))}">${fs.existsSync(path.join(library, shot)) ? `<img src="${esc(encodeURI(shot))}" alt="" loading="lazy">` : '<span></span>'}<strong>${esc(day(v.at))}</strong></a><p>${esc(v.about)}</p><p>${v.pages.length} pages, ${v.built ? `rebuilt from ${esc(v.built)} on GitHub` : v.archive === 'commoncrawl' ? 'from Common Crawl' : 'from the Wayback Machine'}</p></li>`
   }
   write(path.join(library, 'index.html'), `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Past websites</title>

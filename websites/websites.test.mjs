@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fingerprint } from './check.mjs'
+import { gzipSync } from 'node:zlib'
+import { CommonCrawl } from './crawl.mjs'
 import { Copies, keyOf, pad, pictures, srcset } from './build.mjs'
 
 // A pretend Wayback Machine, so nothing here touches the real one.
@@ -108,6 +110,23 @@ test('uses the site’s own source for a file nobody saved, and says so', async 
   await s.run('build', 'old')
   assert.equal(s.read('_files/lost.png'), 'MINE')
   assert.deepEqual(JSON.parse(s.read('version.json')).borrowed, [{ url: 'http://www.old.test/lost.png', from: 'repo/lost.png' }])
+})
+test('reads a page from Common Crawl, and its styles from the live web', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'websites-')); t.after(() => fs.rmSync(root, { recursive: true }))
+  const http1 = 'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Café</p>'
+  const record = gzipSync(`WARC/1.0\r\nContent-Length: ${Buffer.byteLength(http1)}\r\n\r\n${http1}\r\n\r\n`)
+  let asked = 0
+  const server = http.createServer((q, r) => { asked++; if (q.url === '/a.css') { r.setHeader('content-type', 'text/css'); return r.end('p{}') } const [, a, z] = q.headers.range.match(/(\d+)-(\d+)/); r.statusCode = 206; r.end(Buffer.concat([Buffer.alloc(7), record, Buffer.alloc(9)]).subarray(+a, +z + 1)) })
+  await new Promise((r) => server.listen(0, r)); t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  fs.mkdirSync(path.join(root, 'captures')); fs.writeFileSync(path.join(root, 'captures', 'commoncrawl.json'), JSON.stringify({ done: [], found: [{ timestamp: '20180520000000', url: 'http://old.test/', status: '200', mime: 'text/html', filename: 'x.warc.gz', offset: '7', length: String(record.length) }] }))
+  for (let i = 0; i < 2; i++) {
+    const c = new CommonCrawl(root, { base, gap: 0 }); assert.equal(c.list().length, 1)
+    const page = await c.fetch('20180520000000', 'http://old.test/')
+    assert.equal(page.body.toString(), '<p>Café</p>'); assert.match(page.type, /html/)
+    assert.equal((await c.fetch('20180520000000', `${base}/a.css`)).body.toString(), 'p{}')
+  }
+  assert.equal(asked, 2, 'a second run asks for nothing')
 })
 test('saves a snapshot of a site built from its source', async (t) => {
   const s = await setup(t), built = path.join(s.root, 'dist')

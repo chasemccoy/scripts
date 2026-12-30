@@ -174,7 +174,7 @@ export class Version {
       write(path.join(this.out, p.rel), p.$.html())
     }
     const names = pictures([...this.pages.values()].map((p) => p.rel)), picture = (f) => (this.shots && fs.existsSync(path.join(this.shots, names.get(f))) ? names.get(f) : null)
-    const report = { name: this.v.name, built: this.v.built, label: this.v.label, about: this.v.about, at: this.v.at, from: this.v.from, to: this.v.to, pages: [...this.pages.values()].map(({ url, timestamp, rel, title }) => ({ url, timestamp, file: rel, title, picture: picture(rel) })), files: [...this.assets.values()].filter(Boolean).length, missing: Object.fromEntries(this.missing), borrowed: this.borrowed.map(({ url, from }) => ({ url, from: path.basename(path.dirname(from)) + '/' + path.basename(from) })), drift: this.drift }
+    const report = { name: this.v.name, built: this.v.built, archive: this.v.archive, label: this.v.label, about: this.v.about, at: this.v.at, from: this.v.from, to: this.v.to, pages: [...this.pages.values()].map(({ url, timestamp, rel, title }) => ({ url, timestamp, file: rel, title, picture: picture(rel) })), files: [...this.assets.values()].filter(Boolean).length, missing: Object.fromEntries(this.missing), borrowed: this.borrowed.map(({ url, from }) => ({ url, from: path.basename(path.dirname(from)) + '/' + path.basename(from) })), drift: this.drift }
     write(path.join(this.out, 'version.json'), JSON.stringify(report, null, 1) + '\n')
     return report
   }
