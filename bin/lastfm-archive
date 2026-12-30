@@ -1,0 +1,15 @@
+#!/bin/bash
+# lastfm-archive <file.json> — add a download of a Last.fm history to the archive on voyager's Warp Core drive.
+# See ~/Repositories/scripts/lastfm/import.mjs. It can be run any number of times with the same file.
+set -euo pipefail
+
+if [ $# -ne 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+  sed -n '2,3p' "$0" | sed 's/^# //'
+  exit 2
+fi
+[ -f "$1" ] || { echo "lastfm-archive: $1 doesn't exist" >&2; exit 2; }
+
+if [ "$(id -un)" = "voyager" ]; then
+  exec "$HOME/.nvm/versions/node/v24.13.0/bin/node" "$HOME/Repositories/scripts/lastfm/import.mjs" "$1"
+fi
+gzip -c "$1" | ssh -o ConnectTimeout=10 voyager -- "exec ~/.nvm/versions/node/v24.13.0/bin/node ~/Repositories/scripts/lastfm/import.mjs - --name $(printf '%q' "$(basename "$1")")"

@@ -1,0 +1,12 @@
+{
+  "name": "lastfm-archive",
+  "private": true,
+  "type": "module",
+  "description": "Files downloads of a Last.fm listening history in /Volumes/Warp Core/archives/lastfm, when run by hand",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

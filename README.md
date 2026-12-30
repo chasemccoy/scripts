@@ -51,6 +51,7 @@ Skills extend agent capabilities with specialized workflows and tool integration
 - **[Enchiridion](./skills/enchiridion/)** - SQLite-based knowledge repository for links, references, and research with linked records.
 - **[Steno](./skills/steno/)** - Search every past Claude Code session, from all machines.
 - **[Spotify archive](./skills/spotify-archive/)** - Keep a copy of a Spotify library as plain files, with the scripts in `spotify/`.
+- **[Last.fm archive](./skills/lastfm-archive/)** - Keep a Last.fm listening history as plain files, from downloads added with `bin/lastfm-archive`.
 - **[Font archive](./skills/font-archive/)** - Keep the best copy of every installed font on voyager's Warp Core drive with `bin/font-archive`.
 - **[Apple Notes](./skills/apple-notes/)** - Interact with macOS Notes via AppleScript for search, creation, and editing.
 
