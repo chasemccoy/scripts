@@ -1,0 +1,11 @@
+#!/bin/bash
+# website-archive list|build|check <site> [version…] — past versions of a website, kept on voyager's Warp Core drive.
+# website-archive snapshot <site> <version> <folder> — save a site built from its own source. The folder must be on voyager.
+# See ~/Repositories/scripts/websites/update.mjs. All of it can be run any number of times.
+set -euo pipefail
+
+if [ $# -lt 2 ]; then sed -n '2,4p' "$0" | sed 's/^# //'; exit 2; fi
+if [ "$(id -un)" = "voyager" ]; then
+  exec "$HOME/.nvm/versions/node/v24.13.0/bin/node" "$HOME/Repositories/scripts/websites/update.mjs" "$@"
+fi
+exec ssh -o ConnectTimeout=10 voyager -- "exec ~/.nvm/versions/node/v24.13.0/bin/node ~/Repositories/scripts/websites/update.mjs $(printf '%q ' "$@")"

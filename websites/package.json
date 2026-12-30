@@ -1,0 +1,15 @@
+{
+  "name": "websites",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds past versions of a website from the Wayback Machine as folders that open offline, when run by hand",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  }
+}

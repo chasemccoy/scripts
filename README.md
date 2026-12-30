@@ -53,6 +53,7 @@ Skills extend agent capabilities with specialized workflows and tool integration
 - **[Spotify archive](./skills/spotify-archive/)** - Keep a copy of a Spotify library as plain files, with the scripts in `spotify/`.
 - **[Last.fm archive](./skills/lastfm-archive/)** - Keep a Last.fm listening history as plain files, from downloads added with `bin/lastfm-archive`.
 - **[Font archive](./skills/font-archive/)** - Keep the best copy of every installed font on voyager's Warp Core drive with `bin/font-archive`.
+- **[Website archive](./skills/website-archive/)** - Keep past versions of a website that open offline, from the Wayback Machine or from its source, with `bin/website-archive`.
 - **[Apple Notes](./skills/apple-notes/)** - Interact with macOS Notes via AppleScript for search, creation, and editing.
 
 #### ✅ Tasks and scheduling 
