@@ -5,7 +5,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import * as cheerio from 'cheerio'
 import { readJson, stripTracking, today, urlKey, words } from './lib.mjs'
-import { rewriteHead, savePage } from './web.mjs'
+import { rewriteHead, savePage, splitPage } from './web.mjs'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const day = (t) => `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`
@@ -30,8 +30,10 @@ export async function fetchCapture(c) {
   return null
 }
 
-/** A saved copy has three parts, split by blank lines: notes about the visit, the site's headers, and the page. */
+/** A saved copy has three parts, split by blank lines: notes about the visit, the site's headers, and the page. Before
+ * 2013 the notes were a single line, starting with the address. */
 export function payload(record) {
+  if (!record.subarray(0, 5).equals(Buffer.from('WARC/'))) return record.subarray(record.indexOf('\r\n\r\n') + 4)
   const headers = record.indexOf('\r\n\r\n') + 4, body = record.indexOf('\r\n\r\n', headers) + 4
   const length = record.subarray(0, headers).toString().match(/^Content-Length:\s*(\d+)/im)
   return record.subarray(body, length ? headers + Number(length[1]) : undefined)
@@ -49,7 +51,8 @@ export function newest(captures, { hosts, exclude = [] }) {
   return [...out.values()].sort((a, b) => a.url.localeCompare(b.url, 'en', { numeric: true }))
 }
 
-export async function updateCaptures(src, { items, assets, root, log }) {
+export async function updateCaptures(src, { items, assets, root, log, state }) {
+  if (src.split) return updateListCaptures(src, { items, assets, root, log, state })
   const stats = { pages: 0, added: 0, changed: 0, removed: 0, failed: [] }
   const all = readJson(path.join(root, 'captures.json'), []), st = new Set(src.skipUrls ?? [])
   for (const c of newest(all.filter((c) => /html/.test(c.mime)), src)) {
@@ -83,6 +86,12 @@ export function copyOf(url, copies) {
   return copies.filter((c) => key(c.url).split('?')[0] === path).sort((a, b) => (far(a) || 0) - (far(b) || 0))[0]
 }
 
+/** The day a post went up where its author was, so the time zone in a feed's date is left alone. */
+export function feedDay(s) {
+  const d = new Date(s.trim().replace(/\s*(Z|[A-Z]{2,4}|[+-]\d\d:?\d\d)$/, '') + ' UTC'), iso = s.match(/^\s*(\d{4}-\d\d-\d\d)/)
+  return iso?.[1] ?? (isNaN(d) ? '' : d.toISOString().slice(0, 10))
+}
+
 /** The posts in a saved copy of a site's feed, each as a page of its own. Feeds that only carry summaries are no use here. */
 export function feedPosts(xml, base) {
   const $ = cheerio.load(xml, { xml: true }), out = []
@@ -90,13 +99,33 @@ export function feedPosts(xml, base) {
     const at = (s) => $(e).children(s).first(), link = at('link').attr('href') ?? at('link').text().trim()
     const text = ['content\\:encoded', 'content', 'description'].map((s) => at(s).text()).find((t) => t.trim())
     if (!link || !text) return
-    const day = new Date(at('pubDate').text() || at('published').text() || at('updated').text()), page = cheerio.load('<main><h1></h1><time></time><div></div></main>')
+    const day = feedDay(at('pubDate').text() || at('published').text() || at('updated').text() || at('dc\\:date').text()), page = cheerio.load('<main><h1></h1><time></time><div></div></main>')
     page('h1').text(at('title').text())
-    page('time').attr('datetime', isNaN(day) ? '' : day.toISOString().slice(0, 10))
+    page('time').attr('datetime', day)
     page('div').html(text)
     out.push({ url: new URL(link, base).href, html: page.html() })
   })
   return out
+}
+
+/** Posts whose own pages were never saved, but which are on a saved page listing several. Newest copy first. */
+async function updateListCaptures(src, { items, assets, root, log, state }) {
+  const stats = { pages: 0, added: 0, changed: 0, removed: 0, failed: [] }, read = new Set((state.lists ??= {})[src.name] ?? [])
+  const copies = readJson(path.join(root, 'captures.json'), []).filter((c) => /html/.test(c.mime) && src.hosts.includes(new URL(c.url).host) && new RegExp(src.split.pages).test(new URL(c.url).pathname))
+  for (const c of copies.sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+    const key = `${c.service} ${c.timestamp} ${c.url}`
+    if (read.has(key)) continue
+    const body = await fetchCapture(c)
+    stats.pages++
+    if (!body) { stats.failed.push(`${c.url} (${NAMES[c.service]}, ${day(c.timestamp)})`); continue }
+    for (const post of splitPage(body.toString('utf8'), c.url, src.split)) {
+      if (items.byUrl(post.url) || !new RegExp(src.split.require ?? '').test(post.html)) continue
+      await savePage({ ...post, src, items, assets, root, stats, log, foundIn: c.url, recovered: `${NAMES[c.service]}, ${day(c.timestamp)}` })
+    }
+    read.add(key)
+  }
+  state.lists[src.name] = [...read]
+  return stats
 }
 
 /** Posts whose own pages were never saved, but whose full text is in a saved copy of the site's feed. Newest copy first. */

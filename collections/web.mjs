@@ -136,7 +136,7 @@ export async function savePage({ url, html, src, items, assets, root, stats, log
   const $ = cheerio.load(html)
   const body = $((src.content ?? ['main', 'article', 'body']).find((s) => $(s).length)).first()
   const heading = [body.find(src.title ?? 'h1').first(), $(src.title ?? 'h1').first()].find((h) => h.length) ?? $('h1')
-  const title = src.heading ?? cleanText(heading.text() || $('meta[property="og:title"]').attr('content') || $('title').text()).replace(/\s+/g, ' ').trim()
+  let title = src.heading ?? cleanText(heading.text() || $('meta[property="og:title"]').attr('content') || $('title').text()).replace(/\s+/g, ' ').trim()
   let date = null
   for (const s of src.date ?? []) { for (const el of $(s).toArray()) { date = parseDate($(el).attr('datetime') ?? $(el).attr('title') ?? '') ?? parseDate($(el).text()); if (date) break } if (date) break }
   // Many sites put the day in the address: /2021/12/23/title.
@@ -144,13 +144,17 @@ export async function savePage({ url, html, src, items, assets, root, stats, log
   date = src.published ?? (inUrl ? inUrl.slice(1).join('-') : date) ?? src.fallbackDate ?? null
   const parts = new URL(url).pathname.split('/').filter(Boolean)
   const series = src.series ?? (parts.length > 1 ? parts[0] : 'pages')
-  const name = givenName ?? slugify((src.series || parts.length < 2 ? parts : parts.slice(1)).join('-').replace(/\.html?$/, '') || 'home')
   let r = items.byUrl(url)
-  const id = r?.id ?? `${series}/${name}`, dir = path.join('items', id)
   const b = body.clone()
   b.find([...(src.remove ?? []), 'script', 'style', 'form', 'picture source'].join(',')).remove()
   b.find('h1, h2').each((i, h) => { if (i < 2 && words($(h).text()).join() === words(title).join()) $(h).remove() })
   const plain = cleanText(b.text()), hash = sha(words(plain).join(' '))
+  // Quotes, links and pictures on a blog often have no title, so they go by how they start.
+  if (src.untitled && new RegExp(src.untitled).test(title)) title = opening(b) || cleanText(parts.at(-1)).replace(/[-_]+/g, ' ')
+  const name = givenName ?? (src.names === 'year' ? yearName(date, parts, title) : slugify((src.series || parts.length < 2 ? parts : parts.slice(1)).join('-').replace(/\.html?$/, '') || 'home'))
+  let id = r?.id ?? `${series}/${name}`
+  if (!r && src.names === 'year') for (let n = 2; items.all.has(id); n++) id = `${series}/${name}-${n}`
+  const dir = path.join('items', id)
   if (r && urlKey(r.url ?? url) !== urlKey(url)) return
   if (!rebuild && r && r.hash === hash && !r.removed && fs.existsSync(path.join(root, dir, 'item.md'))) return
   if (!r && src.dedupe) {
@@ -168,6 +172,18 @@ export async function savePage({ url, html, src, items, assets, root, stats, log
   write(path.join(root, dir, 'web.html'), viewable)
   write(path.join(root, dir, 'item.md'), `${frontmatter(r)}# ${title}\n\n${toMarkdown(b.html() ?? '')}\n`)
   items.save(r)
+}
+
+// The first few words of the first paragraph that has any, or of everything.
+const opening = (b) => {
+  const first = b.find('p, blockquote, li, h1, h2, h3').toArray().map((e) => cheerio.load(e).text()).find((t) => t.trim())
+  const w = cleanText(first ?? b.text()).split(/\s+/).filter(Boolean)
+  return w.slice(0, 10).join(' ') + (w.length > 10 ? '…' : '')
+}
+/** A folder name made of the year and the last part of the address, for sites whose addresses are only numbers or months. */
+export function yearName(date, parts, title) {
+  const last = parts.at(-1)?.replace(/\.html?$/, '') ?? ''
+  return slugify(`${date?.slice(0, 4) ?? ''} ${/^\d*$/.test(last) ? title : last}`)
 }
 
 // The same piece published at another address: nearly all the shorter text is in the longer one.

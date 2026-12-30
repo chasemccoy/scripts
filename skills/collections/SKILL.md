@@ -80,7 +80,7 @@ Make `/Volumes/Warp Core/archives/<name>/collection.json` and run `node update.m
 | `feed-captures` | Posts whose own pages were never archived, from archived copies of the site's full-text feed | `hosts`, `feed` (a pattern for the feed's address). Put it after `captures`, which has the real pages |
 | `mail` | Newsletters in Apple Mail on voyager | `from` (exact addresses), `listOnly` (mailing-list messages only, for an address the author also writes letters from), `oneCopy` (when a newsletter reached two of Chase's addresses), `excludeSubjects`, `linkHosts` (the author's own sites), `base` (for emails with relative image addresses) |
 
-`split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. `siteDescriptions` lists patterns for a description the site repeats on every page, to leave out. Links in emails are followed too, which finds
+`split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. On a `captures` source it reads only those listing pages, so give it a source of its own after the others. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. `siteDescriptions` lists patterns for a description the site repeats on every page, to leave out. `names: "year"` with a `series` makes folder names from the year and the end of the address, for sites with addresses like `/post/12345`. `untitled` is a pattern for a page title that says nothing about the piece, such as the blog's own name. The piece then goes by its first words. Links in emails are followed too, which finds
 pages a site doesn't list.
 
 For lost pages, run `node find-captures.mjs <collection> <first year> <last year> <host>…` first. It lists what Common
@@ -88,7 +88,8 @@ Crawl and Arquivo.pt hold in the collection's `captures.json`, and can be stoppe
 Common Crawl's published index files, because the lookup service (index.commoncrawl.org) is often too busy to answer. Each
 crawl takes about ten seconds, and one line says what was found or why it failed. If it stops, leave it until another day.
 archive.is needs a CAPTCHA, so Chase would have to look there themself. Look for the author's own contents page in the results and check the pieces
-against it.
+against it. An author's site often had the same post at several addresses over the years, so look for ones that never made it to
+the latest design, and for older blogs on other addresses.
 
 Before writing the settings, look at real pages: how posts are marked up, where the date is, what's in `robots.txt`, and
 which addresses send the newsletter. Leave out personal correspondence. Afterwards check that dates and titles came

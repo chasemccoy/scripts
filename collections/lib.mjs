@@ -32,14 +32,14 @@ export const slugify = (s) => cleanText(s).normalize('NFKD').toLowerCase().repla
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'untitled'
 
 const MONTHS = 'january february march april may june july august september october november december'.split(' ')
-// "October 25, 2021" → 2021-10-25, "July 2026" → 2026-07. Precision is kept, never invented.
+// "October 25, 2021" and "Oct 25, 2021" → 2021-10-25, "July 2026" → 2026-07. Precision is kept, never invented.
 export function parseDate(s) {
   const t = cleanText(s ?? '')
   const iso = t.match(/\b(19|20)\d\d-\d\d-\d\d\b/)
   if (iso) return iso[0]
-  const m = t.match(new RegExp(`\\b(${MONTHS.join('|')})\\s+(?:(\\d{1,2})(?:st|nd|rd|th)?,?\\s+)?((?:19|20)\\d\\d)\\b`, 'i'))
+  const m = t.match(new RegExp(`\\b(${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|')}|sept)\\.?\\s+(?:(\\d{1,2})(?:st|nd|rd|th)?,?\\s+)?((?:19|20)\\d\\d)\\b`, 'i'))
   if (!m) return null
-  const mm = String(MONTHS.indexOf(m[1].toLowerCase()) + 1).padStart(2, '0')
+  const mm = String(MONTHS.findIndex((n) => n.startsWith(m[1].toLowerCase())) + 1).padStart(2, '0')
   return m[2] ? `${m[3]}-${mm}-${m[2].padStart(2, '0')}` : `${m[3]}-${mm}`
 }
 
@@ -191,7 +191,8 @@ export class Items {
     ;(r.versions ??= []).push(stamp)
   }
 }
-export const urlKey = (u) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') }
+// On Tumblr the words after a post's number are optional: /post/123456/some-title is /post/123456.
+export const urlKey = (u) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/index\.html$/, '').replace(/^(\/post\/\d{6,})\/.*$/, '$1').replace(/\/+$/, '') }
 
 export function frontmatter(r) {
   const v = { title: r.title, date: r.date, series: r.series, url: r.url, description: r.description, also_at: r.alsoAt, emailed: r.emails?.map((e) => e.date.slice(0, 10)), related: r.related, original_missing: r.missing, found_in: r.foundIn, recovered_from: r.recovered, removed_from_web: r.removed, words: r.words, captured: r.captured, versions: r.versions }

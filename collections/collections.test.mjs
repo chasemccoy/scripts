@@ -1,6 +1,6 @@
 import test from 'node:test'
 import * as cheerio from 'cheerio'
-import { describe, splitPage } from './web.mjs'
+import { describe, savePage, splitPage } from './web.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { openIndex } from './common-crawl.mjs'
 import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
-import { copyOf, feedPosts, newest, payload, redirectTo } from './captures.mjs'
+import { copyOf, feedDay, feedPosts, newest, payload, redirectTo } from './captures.mjs'
 import { readMessage, emlFrom, oneOfEach, place } from './mail.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'collections-'))
@@ -18,6 +18,8 @@ test('dates keep the precision they came with', () => {
   assert.equal(parseDate('October 25, 2021'), '2021-10-25')
   assert.equal(parseDate('Sent: July 2026'), '2026-07')
   assert.equal(parseDate('November  3, 2003'), '2003-11-03')
+  assert.equal(parseDate('Aug 23, 2009 / Home'), '2009-08-23')
+  assert.equal(parseDate('Sept. 9, 2012'), '2012-09-09')
   assert.equal(parseDate('Maybe someday'), null)
 })
 test('tracking is stripped from links, the rest of the address is kept', () => {
@@ -122,4 +124,25 @@ test("a site's lines are found in Common Crawl's index files, wherever they fall
   assert.equal((await lookUp('a000000.com')).length, 1)
   assert.equal((await lookUp('z029999.com')).length, 1)
   for (const h of ['nothing.example.com', 'aaa.aero', 'zzz.zw']) assert.equal((await lookUp(h)).length, 0)
+})
+test('a copy saved before 2013, with one line of notes, is unwrapped too', () => assert.equal(payload(Buffer.from('http://a.com/ 1.2.3.4 20100902170349 text/html 60\nHTTP/1.0 200 OK\r\nContent-Type:text/html\r\n\r\n<p>Hello</p>')).toString(), '<p>Hello</p>'))
+test('words after the number make no difference to a Tumblr address', () => {
+  assert.equal(urlKey('http://a.com/post/170031657/whats-my-motivation'), urlKey('http://a.com/post/170031657'))
+  assert.notEqual(urlKey('http://a.com/post/2012/one'), urlKey('http://a.com/post/2012/two'))
+})
+test('a post with no title goes by how it starts, and folders named by year never collide', async () => {
+  const root = tmp(), items = new Items(root), assets = new Assets(root), stats = { added: 0 }
+  const save = (n, text) => savePage({ url: `https://b.a.com/post/${n}`, html: `<title>A</title><div class="post"><p>${text}</p></div><i>Aug 23, 2009</i>`, src: { name: 's', series: 'tumblr', names: 'year', untitled: '^A$', content: ['.post'], date: ['i'] }, items, assets, root, stats, log() {} })
+  await save(1000001, 'How much pie can you eat?')
+  await save(1000002, 'How much pie can you eat?')
+  await save(1000003, 'One two three four five six seven eight nine ten eleven')
+  assert.deepEqual([...items.all.keys()], ['tumblr/2009-how-much-pie-can-you-eat', 'tumblr/2009-how-much-pie-can-you-eat-2', 'tumblr/2009-one-two-three-four-five-six-seven-eight-nine-ten'])
+  assert.equal(items.byUrl('https://b.a.com/post/1000003').title, 'One two three four five six seven eight nine ten…')
+})
+test("a feed's dates stay on the author's own day", () => {
+  assert.equal(feedDay('2009-04-23T21:23:33-06:00'), '2009-04-23')
+  assert.equal(feedDay('Tue, 31 Aug 2010 23:10:00 -0500'), '2010-08-31')
+  assert.equal(feedDay('Fri, 08 Feb 2013 00:11:11 +0000'), '2013-02-08')
+  assert.equal(feedDay('Fri, 08 Feb 2013 00:11:11 GMT'), '2013-02-08')
+  assert.equal(feedDay(''), '')
 })
