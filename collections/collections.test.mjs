@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { openIndex } from './common-crawl.mjs'
 import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
 import { copyOf, feedPosts, newest, payload, redirectTo } from './captures.mjs'
 import { readMessage, emlFrom, oneOfEach, place } from './mail.mjs'
@@ -102,4 +104,22 @@ test("a description the whole site shares is left out, and a piece's own is kept
   assert.equal(describe($('My website'), { siteDescriptions: ['^My website$'] }), '')
   assert.equal(describe($('About eels'), { siteDescriptions: ['^My website$'] }), 'About eels')
   assert.equal(describe($('My website'), {}), 'My website')
+})
+test("a site's lines are found in Common Crawl's index files, wherever they fall", async () => {
+  const line = (key, n) => `${key} 2014010100${String(n).padStart(4, '0')} {"url": "https://x/${n}", "status": "200"}`
+  const all = [...Array.from({ length: 30000 }, (_, i) => line(`com,a${String(i).padStart(6, '0')})/${'p'.repeat(200)}`, 1)), ...Array.from({ length: 25 }, (_, i) => line(`com,example)/${String(i).padStart(3, '0')}`, i)), line('com,example,blog)/', 1), ...Array.from({ length: 30000 }, (_, i) => line(`com,z${String(i).padStart(6, '0')})/${'p'.repeat(200)}`, 1))]
+  let cluster = '', at = 0
+  const parts = []
+  for (let i = 0; i < all.length; i += 7) { const gz = gzipSync(all.slice(i, i + 7).join('\n') + '\n'); cluster += `${all[i].split(' {')[0]}\tcdx-00000.gz\t${at}\t${gz.length}\t${i}\n`; parts.push(gz); at += gz.length }
+  const cdx = Buffer.concat(parts)
+  const files = { 'cluster.idx': Buffer.from(cluster), 'cdx-00000.gz': cdx }
+  let reads = 0
+  const lookUp = await openIndex('X', async (file, from, to) => { reads++; const f = files[file.split('/').pop()]; return { data: f.subarray(from, to), size: f.length } })
+  assert.ok(files['cluster.idx'].length > 1 << 20)
+  assert.deepEqual((await lookUp('www.example.com')).map((c) => c.url), Array.from({ length: 25 }, (_, i) => `https://x/${i}`))
+  assert.ok(reads < 15)
+  assert.equal((await lookUp('blog.example.com')).length, 1)
+  assert.equal((await lookUp('a000000.com')).length, 1)
+  assert.equal((await lookUp('z029999.com')).length, 1)
+  for (const h of ['nothing.example.com', 'aaa.aero', 'zzz.zw']) assert.equal((await lookUp(h)).length, 0)
 })

@@ -84,9 +84,10 @@ Make `/Volumes/Warp Core/archives/<name>/collection.json` and run `node update.m
 pages a site doesn't list.
 
 For lost pages, run `node find-captures.mjs <collection> <first year> <last year> <host>…` first. It lists what Common
-Crawl and Arquivo.pt hold in the collection's `captures.json`, and can be stopped and run again. Common Crawl's lookup
-service cuts off visitors who ask too much, so when it stops, leave it until the next day. archive.is needs a CAPTCHA,
-so Chase would have to look there himself. Look for the author's own contents page in the results and check the pieces
+Crawl and Arquivo.pt hold in the collection's `captures.json`, and can be stopped and run again. It reads
+Common Crawl's published index files, because the lookup service (index.commoncrawl.org) is often too busy to answer. Each
+crawl takes about ten seconds, and one line says what was found or why it failed. If it stops, leave it until another day.
+archive.is needs a CAPTCHA, so Chase would have to look there themself. Look for the author's own contents page in the results and check the pieces
 against it.
 
 Before writing the settings, look at real pages: how posts are marked up, where the date is, what's in `robots.txt`, and
