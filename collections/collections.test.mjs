@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
-import { newest, payload } from './captures.mjs'
-import { readMessage, emlFrom, place } from './mail.mjs'
+import { feedPosts, newest, payload } from './captures.mjs'
+import { readMessage, emlFrom, oneOfEach, place } from './mail.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'collections-'))
 
@@ -73,4 +73,15 @@ test('a copy from a web archive is unwrapped, and the newest one of each page is
   assert.equal(payload(Buffer.from(`WARC/1.0\r\nContent-Length: ${Buffer.byteLength(site)}\r\n\r\n${site}\r\n\r\n`)).toString(), page)
   const copies = [['http://a.com/x', '2019'], ['https://a.com/x/?utm_source=y', '2021'], ['https://a.com/tag/z', '2020'], ['https://b.com/x', '2022']].map(([url, timestamp]) => ({ url, timestamp }))
   assert.deepEqual(newest(copies, { hosts: ['a.com'], exclude: ['^/tag/'] }).map((c) => c.timestamp), ['2021'])
+})
+test('posts in a saved feed become pages with a title, a date and their whole text', () => {
+  const [p, ...rest] = feedPosts('<rss><channel><item><title>A &amp; B</title><link>https://a.com/blog/ab/</link><pubDate>Wed, 06 Jun 2018 00:00:00 +0000</pubDate><description>&lt;p&gt;Hello&lt;/p&gt;</description></item><item><title>No text</title><link>/x</link></item></channel></rss>', 'https://a.com/feed.xml')
+  assert.equal(rest.length, 0); assert.equal(p.url, 'https://a.com/blog/ab/')
+  assert.match(p.html, /<h1>A &amp; B<\/h1><time datetime="2018-06-06">/); assert.match(p.html, /<p>Hello<\/p>/)
+})
+test('letters are told apart from mailings, and an email sent to two addresses counts once', async () => {
+  const eml = (h) => Buffer.from(`From: A <a@b.com>\r\nSubject: Hi\r\nDate: Sat, 30 Jan 2021 18:16:15 +0000\r\n${h}Content-Type: text/plain\r\n\r\nHello there`)
+  assert.equal((await readMessage(eml('List-Unsubscribe: <https://b.com/u>\r\n'))).bulk, true); assert.equal((await readMessage(eml(''))).bulk, false)
+  const m = (date, text = 'same words') => ({ subject: 'Hi', text, date: new Date(date) })
+  assert.equal(oneOfEach([m('2020-01-01'), m('2020-01-01T02:00'), m('2020-01-01T03:00', 'other words'), m('2020-02-01')]).length, 3)
 })

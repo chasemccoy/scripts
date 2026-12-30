@@ -10,7 +10,7 @@ import path from 'node:path'
 import { Assets, Items, readJson, write, today } from './lib.mjs'
 import { rebuildPages, updatePages, updateSite } from './web.mjs'
 import { mailHints, updateMail } from './mail.mjs'
-import { adoptEmails, fetchCapture, updateCaptures } from './captures.mjs'
+import { adoptEmails, fetchCapture, updateCaptures, updateFeedCaptures } from './captures.mjs'
 import { writeIndexes } from './indexes.mjs'
 
 const ARCHIVES = process.env.COLLECTIONS_DIR ?? '/Volumes/Warp Core/archives'
@@ -51,7 +51,7 @@ for (const name of names) {
     for (const s of config.sources.filter((s) => s.type !== 'mail' && (!source || s.name === source))) {
       // A site that's finished, like a closed blog, is read once from end to end and then left alone.
       if (s.once && state.finished?.[s.name]) continue
-      const r = await ({ pages: updatePages, captures: updateCaptures }[s.type] ?? updateSite)(s, { items, assets, root, hints, log })
+      const r = await ({ pages: updatePages, captures: updateCaptures, 'feed-captures': updateFeedCaptures }[s.type] ?? updateSite)(s, { items, assets, root, hints, log, state })
       if (s.once && !r.failed.length) (state.finished ??= {})[s.name] = today()
       failed.push(...r.failed)
       log(`${s.name}: ${r.pages} pages read, ${r.added} added, ${r.changed} edited, ${r.removed} gone, ${r.failed.length} failed`)

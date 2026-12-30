@@ -14,7 +14,7 @@ if (!fs.existsSync(root)) { console.error(`${root} isn't there.`); process.exit(
 const found = new Map(readJson(file, []).map((c) => [c.service + c.timestamp + c.url, c])), done = new Set(readJson(doneFile, []))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const save = () => { write(file, JSON.stringify([...found.values()], null, 1) + '\n'); write(doneFile, JSON.stringify([...done])) }
-const keep = (service, lines) => { for (const l of lines.trim().split('\n').filter(Boolean)) { const { url, timestamp, status, mime, filename, offset, length } = JSON.parse(l); if (status === '200' && /html|image|css|font/.test(mime)) found.set(service + timestamp + url, { service, url, timestamp, mime, ...(service === 'commoncrawl' && { filename, offset, length }) }) } }
+const keep = (service, lines) => { for (const l of lines.trim().split('\n').filter(Boolean)) { const { url, timestamp, status, mime, filename, offset, length } = JSON.parse(l); if (status === '200' && /html|image|css|font|xml/.test(mime)) found.set(service + timestamp + url, { service, url, timestamp, mime, ...(service === 'commoncrawl' && { filename, offset, length }) }) } }
 
 const patiently = async (url, ms) => { for (let i = 1; ; i++) { try { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (r.ok || i > 7) return r } catch (error) { if (i > 7) throw error } await wait(5000 * i) } }
 

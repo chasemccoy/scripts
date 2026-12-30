@@ -44,7 +44,7 @@ export async function readMessage(eml) {
   const $ = cheerio.load(html)
   const links = [...new Set([...$('a[href]').toArray().map((a) => $(a).attr('href')), ...((m.text ?? '').match(/https?:\/\/[^\s<>)\]]+/g) ?? [])])].map(stripTracking).filter((l) => /^https?:/.test(l) && !isListMachinery(l))
   $('style, script, title, head').remove()
-  return { id: m.messageId ?? sha(eml), date: m.date, subject: cleanText(m.subject ?? ''), html, text: cleanText($.root().text()), links }
+  return { bulk: m.headers.has('list'), id: m.messageId ?? sha(eml), date: m.date, subject: cleanText(m.subject ?? ''), html, text: cleanText($.root().text()), links }
 }
 
 // Decides which saved piece an email belongs to, or none. A long email is the piece, so its text decides. A short one
@@ -57,6 +57,16 @@ export function place({ subject, short, best, score, linked, firstGone, items })
 
 const bare = (s) => words(s.replace(/^.*?—\s+/, '')).join(' ')
 
+/** One copy of each email, when the same one reached two of Chase's addresses. */
+export function oneOfEach(messages) {
+  const seen = new Map()
+  return messages.filter((m) => {
+    const k = `${m.subject} ${sha(words(m.text).join(' '))}`, had = seen.get(k)
+    if (had && m.date - had < 2 * 864e5) return false
+    seen.set(k, m.date); return true
+  })
+}
+
 export async function mailHints(src, state) {
   const since = state.mail?.[src.name]?.since ?? 0, started = Date.now()
   const skip = (src.excludeSubjects ?? []).map((r) => new RegExp(r, 'i')), done = new Set(state.mail?.[src.name]?.seen ?? [])
@@ -64,9 +74,12 @@ export async function mailHints(src, state) {
   for (const f of find(src, since)) {
     const eml = emlFrom(f), m = await readMessage(eml)
     if (done.has(m.id) || messages.has(m.id) || skip.some((r) => r.test(m.subject))) continue
+    // From an address the author also writes letters from, only what a mailing-list service sent.
+    if (src.listOnly && !m.bulk) continue
     messages.set(m.id, { ...m, eml })
   }
-  return { messages: [...messages.values()].sort((a, b) => a.date - b.date), links: [...messages.values()].flatMap((m) => m.links), since: started - 2 * 864e5 }
+  const sorted = [...messages.values()].sort((a, b) => a.date - b.date)
+  return { messages: src.oneCopy ? oneOfEach(sorted) : sorted, links: [...messages.values()].flatMap((m) => m.links), since: started - 2 * 864e5 }
 }
 
 export async function updateMail(src, { messages, since }, { items, assets, root, state, log }) {

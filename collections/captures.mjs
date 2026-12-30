@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import * as cheerio from 'cheerio'
 import { readJson, stripTracking, today, urlKey } from './lib.mjs'
 import { rewriteHead, savePage } from './web.mjs'
 
@@ -63,6 +64,43 @@ export async function updateCaptures(src, { items, assets, root, log }) {
     if (stats.added > before) log(`recovered: ${items.byUrl(c.url).id}`)
   }
   for (const [old, url] of Object.entries(src.aliases ?? {})) { const r = items.byUrl(url); if (r && !items.byUrl(old)) { (r.alsoAt ??= []).push(old); rewriteHead(r, root); items.save(r) } }
+  return stats
+}
+
+/** The posts in a saved copy of a site's feed, each as a page of its own. Feeds that only carry summaries are no use here. */
+export function feedPosts(xml, base) {
+  const $ = cheerio.load(xml, { xml: true }), out = []
+  $('item, entry').each((_, e) => {
+    const at = (s) => $(e).children(s).first(), link = at('link').attr('href') ?? at('link').text().trim()
+    const text = ['content\\:encoded', 'content', 'description'].map((s) => at(s).text()).find((t) => t.trim())
+    if (!link || !text) return
+    const day = new Date(at('pubDate').text() || at('published').text() || at('updated').text()), page = cheerio.load('<main><h1></h1><time></time><div></div></main>')
+    page('h1').text(at('title').text())
+    page('time').attr('datetime', isNaN(day) ? '' : day.toISOString().slice(0, 10))
+    page('div').html(text)
+    out.push({ url: new URL(link, base).href, html: page.html() })
+  })
+  return out
+}
+
+/** Posts whose own pages were never saved, but whose full text is in a saved copy of the site's feed. Newest copy first. */
+export async function updateFeedCaptures(src, { items, assets, root, log, state }) {
+  const stats = { pages: 0, added: 0, changed: 0, removed: 0, failed: [] }, skip = (src.exclude ?? []).map((r) => new RegExp(r))
+  const read = new Set((state.feeds ??= {})[src.name] ?? [])
+  const copies = readJson(path.join(root, 'captures.json'), []).filter((c) => /xml/.test(c.mime) && !/svg|html/.test(c.mime) && src.hosts.includes(new URL(c.url).host) && new RegExp(src.feed).test(new URL(c.url).pathname))
+  for (const c of copies.sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+    const key = `${c.service} ${c.timestamp} ${c.url}`
+    if (read.has(key)) continue
+    const body = await fetchCapture(c)
+    stats.pages++
+    if (!body) { stats.failed.push(`${c.url} (${NAMES[c.service]}, ${day(c.timestamp)})`); continue }
+    for (const post of feedPosts(body.toString('utf8'), c.url)) {
+      if (!src.hosts.includes(new URL(post.url).host) || skip.some((r) => r.test(new URL(post.url).pathname)) || items.byUrl(post.url)) continue
+      await savePage({ ...post, src: { ...src, content: ['main'], title: 'h1', date: ['time'], remove: ['main > time'] }, items, assets, root, stats, log, foundIn: c.url, recovered: `${NAMES[c.service]}, ${day(c.timestamp)}` })
+    }
+    read.add(key)
+  }
+  state.feeds[src.name] = [...read]
   return stats
 }
 
