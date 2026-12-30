@@ -80,7 +80,7 @@ Make `/Volumes/Warp Core/archives/<name>/collection.json` and run `node update.m
 | `feed-captures` | Posts whose own pages were never archived, from archived copies of the site's full-text feed | `hosts`, `feed` (a pattern for the feed's address). Put it after `captures`, which has the real pages |
 | `mail` | Newsletters in Apple Mail on voyager | `from` (exact addresses), `listOnly` (mailing-list messages only, for an address the author also writes letters from), `oneCopy` (when a newsletter reached two of Chase's addresses), `excludeSubjects`, `linkHosts` (the author's own sites), `base` (for emails with relative image addresses) |
 
-`split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. Links in emails are followed too, which finds
+`split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. `siteDescriptions` lists patterns for a description the site repeats on every page, to leave out. Links in emails are followed too, which finds
 pages a site doesn't list.
 
 For lost pages, run `node find-captures.mjs <collection> <first year> <last year> <host>…` first. It lists what Common

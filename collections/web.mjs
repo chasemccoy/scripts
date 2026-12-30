@@ -127,6 +127,11 @@ export function rewriteHead(r, root) {
   const f = path.join(root, 'items', r.id, 'item.md')
   write(f, frontmatter(r) + fs.readFileSync(f, 'utf8').replace(/^---\n[\s\S]*?\n---\n\n/, ''))
 }
+/** A page's own description. One that a site repeats on every page (`siteDescriptions`) says nothing about the piece. */
+export function describe($, { siteDescriptions = [] }) {
+  const s = cleanText($('meta[name=description], meta[property="og:description"]').attr('content') ?? '')
+  return siteDescriptions.some((r) => new RegExp(r).test(s)) ? '' : s
+}
 export async function savePage({ url, html, src, items, assets, root, stats, log, name: givenName, rebuild, foundIn, recovered }) {
   const $ = cheerio.load(html)
   const body = $((src.content ?? ['main', 'article', 'body']).find((s) => $(s).length)).first()
@@ -158,7 +163,7 @@ export async function savePage({ url, html, src, items, assets, root, stats, log
   b.find('a[href]').each((_, a) => { try { $(a).attr('href', stripTracking(new URL($(a).attr('href'), url).href)) } catch {} })
   if (!r) stats.added++
   else if (!rebuild && r.hash !== hash) { items.keepVersion(r); stats.changed++; log(`edited: ${id}`) }
-  r = { ...r, id, title, date: r?.date && date && r.date.startsWith(date) ? r.date : date ?? r?.date ?? null, series, source: src.name, url, description: cleanText($('meta[name=description], meta[property="og:description"]').attr('content') ?? ''), words: words(plain).length, hash, captured: rebuild ? r.captured : today(), ...(foundIn && { foundIn }), ...(recovered && { recovered }) }
+  r = { ...r, id, title, date: r?.date && date && r.date.startsWith(date) ? r.date : date ?? r?.date ?? null, series, source: src.name, url, description: describe($, src), words: words(plain).length, hash, captured: rebuild ? r.captured : today(), ...(foundIn && { foundIn }), ...(recovered && { recovered }) }
   if (!rebuild) { delete r.removed; write(path.join(root, dir, 'web.original.html'), html) }
   write(path.join(root, dir, 'web.html'), viewable)
   write(path.join(root, dir, 'item.md'), `${frontmatter(r)}# ${title}\n\n${toMarkdown(b.html() ?? '')}\n`)

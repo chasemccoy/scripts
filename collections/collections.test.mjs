@@ -1,5 +1,6 @@
 import test from 'node:test'
-import { splitPage } from './web.mjs'
+import * as cheerio from 'cheerio'
+import { describe, splitPage } from './web.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -95,4 +96,10 @@ test('a lost stylesheet is replaced by the nearest version of it, and nothing el
   assert.equal(copyOf('https://a.com/s.css?100', copies).url, 'http://a.com/s.css?100')
   assert.equal(copyOf('https://a.com/s.css?190', copies).url, 'https://a.com/s.css?200')
   assert.equal(copyOf('https://a.com/i.png?w=2', copies), undefined)
+})
+test("a description the whole site shares is left out, and a piece's own is kept", () => {
+  const $ = (s) => cheerio.load(`<meta name="description" content="${s}">`)
+  assert.equal(describe($('My website'), { siteDescriptions: ['^My website$'] }), '')
+  assert.equal(describe($('About eels'), { siteDescriptions: ['^My website$'] }), 'About eels')
+  assert.equal(describe($('My website'), {}), 'My website')
 })
