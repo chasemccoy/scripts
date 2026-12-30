@@ -41,10 +41,10 @@ function font({ family = 'Test', style = 'Regular', ps, version = '1.000', weigh
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'font-archive-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-  for (const folder of ['macbook', 'voyager', 'drive']) fs.mkdirSync(path.join(dir, folder))
+  for (const folder of ['macbook', 'voyager', 'icloud', 'drive']) fs.mkdirSync(path.join(dir, folder))
   const root = path.join(dir, 'drive/fonts')
   const script = path.join(import.meta.dirname, 'update.mjs')
-  const env = (machine) => ({ ...process.env, FONT_ARCHIVE: root, FONT_ARCHIVE_INSTALLED: path.join(dir, machine), FONT_ARCHIVE_CACHE: path.join(dir, `${machine}.json`) })
+  const env = (machine) => ({ ...process.env, FONT_ARCHIVE: root, FONT_ARCHIVE_INSTALLED: path.join(dir, machine), FONT_ARCHIVE_ICLOUD: path.join(dir, 'icloud'), FONT_ARCHIVE_CACHE: path.join(dir, `${machine}.json`) })
   const run = (machine, ...args) => {
     const remote = Object.entries(env('voyager')).filter(([k]) => k.startsWith('FONT_')).map(([k, v]) => `${k}='${v}'`).join(' ')
     const result = spawnSync(process.execPath, [script, ...args], {
@@ -202,4 +202,21 @@ test('refuses to run without the drive, or while another run is going', (t) => {
   assert.equal(result.status, 1)
   assert.match(result.out, /Is Warp Core connected/)
   assert.ok(!fs.existsSync(path.join(dir, 'drive')))
+})
+
+test('the iCloud folder is always read from the MacBook, and never from voyager', (t) => {
+  const { dir, run, fonts, state, put } = setup(t)
+  put('macbook', 'a.otf', font({ family: 'Both', version: '1.0' }))
+  put('icloud', 'a.otf', font({ family: 'Both', version: '1.1' }))
+  put('icloud', 'Sub/b.otf', font({ family: 'Only here' }))
+  run('voyager')
+  assert.deepEqual(fonts(), [])
+  const result = run('macbook')
+  assert.equal(result.status, 0, result.out)
+  assert.deepEqual(fonts(), ['Both/Both-Regular.otf', 'Only here/Onlyhere-Regular.otf'])
+  fs.rmSync(path.join(dir, 'icloud'), { recursive: true })
+  const without = run('macbook')
+  assert.equal(without.status, 0, without.out)
+  assert.match(without.out, /icloud on macbook: this folder isn’t there/)
+  assert.equal(fonts().length, 2)
 })

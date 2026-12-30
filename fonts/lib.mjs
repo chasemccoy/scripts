@@ -293,7 +293,7 @@ function readme(index) {
   })
   return `# Fonts
 
-The best copy of every font installed on Chase's Macs: ${index.length} files in ${families.size} families, one folder per family.
+The best copy of every font installed on Chase's Macs or kept in the Fonts folder in iCloud Drive: ${index.length} files in ${families.size} families, one folder per family.
 
 Run \`font-archive\` on the MacBook to bring in new fonts from both Macs. On voyager it covers voyager's fonts only. It can be run any number of
 times, and it never deletes a font: when a better copy arrives, the old one moves to \`${ASIDE}/\`. A font that's put in

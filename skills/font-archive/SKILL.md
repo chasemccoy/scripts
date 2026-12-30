@@ -20,7 +20,7 @@ font-archive               # do it
 font-archive ~/Downloads/some-fonts   # include a folder of fonts that aren't installed
 ```
 
-It reads `~/Library/Fonts` and `/Library/Fonts`, and never changes them. Afterwards, tell Chase what was added, what was
+It reads `~/Library/Fonts` and `/Library/Fonts` on both Macs, and the Fonts folder in iCloud Drive on the MacBook, and never changes them. Afterwards, tell Chase what was added, what was
 replaced and any files it couldn't use.
 
 ## What it keeps

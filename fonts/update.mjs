@@ -1,6 +1,6 @@
 // font-archive — keep the best copy of every installed font on voyager's Warp Core drive, in /Volumes/Warp Core/fonts.
 //
-//   font-archive                bring in new fonts from this Mac and from voyager
+//   font-archive                bring in new fonts from this Mac, voyager and the Fonts folder in iCloud Drive
 //   font-archive --dry-run      say what would change, and change nothing
 //   font-archive <folder>...    look in these folders on this Mac too
 //
@@ -19,6 +19,8 @@ import { apply, finished, lock, place, plan, scan, stage, versionText } from './
 const PROTOCOL = 1 // raise it when what the two Macs say to each other changes
 const ROOT = process.env.FONT_ARCHIVE ?? '/Volumes/Warp Core/fonts'
 const INSTALLED = process.env.FONT_ARCHIVE_INSTALLED?.split(':') ?? [path.join(os.homedir(), 'Library/Fonts'), '/Library/Fonts']
+// Only the MacBook reads this. Voyager has the same folder, but keeps it in iCloud, so reading it would download it all.
+const ICLOUD = process.env.FONT_ARCHIVE_ICLOUD ?? path.join(os.homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/Fonts')
 const CACHE = process.env.FONT_ARCHIVE_CACHE ?? path.join(os.homedir(), 'Library/Caches/font-archive/scan.json')
 const HOST = process.env.FONT_ARCHIVE_HOST ?? 'voyager'
 const REMOTE = '$HOME/.nvm/versions/node/v24.13.0/bin/node $HOME/Repositories/scripts/fonts/update.mjs'
@@ -180,7 +182,8 @@ else {
   try {
     const dryRun = args.includes('--dry-run')
     const onVoyager = process.env.FONT_ARCHIVE_HOST ? HOST === 'here' : os.userInfo().username === 'voyager'
-    const found = installed(onVoyager ? 'voyager' : 'macbook', folders)
+    const found = installed(onVoyager ? 'voyager' : 'macbook', onVoyager ? folders : [ICLOUD, ...folders])
+    if (!onVoyager && !fs.existsSync(ICLOUD)) found.problems.push({ file: ICLOUD, reason: 'this folder isn’t there, so it was skipped', on: 'macbook' })
     if (!onVoyager) saveCache()
     const text = onVoyager
       ? await update(found, { dryRun, fetch: (font) => fs.readFileSync(font.file) })
