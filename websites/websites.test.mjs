@@ -61,6 +61,7 @@ test('builds a version that stands on its own', async (t) => {
   assert.match(about, /src="\.\.\/_files\/a\.png"/)
   assert.doesNotMatch(about, /big\.png/)
   assert.equal(report.pages.length, 2)
+  assert.ok(Date.parse(JSON.parse(fs.readFileSync(path.join(s.root, '../state.json'))).lastRun))
   assert.deepEqual(Object.keys(report.missing).sort(), ['http://www.old.test/big.png', 'http://www.old.test/lost.png'])
   const css = fs.readdirSync(path.join(s.root, 'versions/2014/_files')).find((f) => /^s\..*css$/.test(f))
   assert.match(s.read(`_files/${css}`), /url\(\.\.\/_other\/cdn\.test\/x\..*woff#iefix\)/)

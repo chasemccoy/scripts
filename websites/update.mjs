@@ -59,8 +59,9 @@ try {
       fs.rmSync(out, { recursive: true, force: true }); fs.renameSync(next, out)
       log(`${v.name}: ${r.pages.length} pages, ${r.files} files, ${Object.keys(r.missing).length} missing, ${r.borrowed.length} from the site's own source`)
     }
-    write(path.join(root, 'state.json'), JSON.stringify({ lastRun: new Date().toISOString() }) + '\n')
     writeIndex(library)
+    // One for the site and one for the whole archive, which Bridge reads. Written last, so a new date means everything else is in place.
+    for (const d of [root, library]) write(path.join(d, 'state.json'), JSON.stringify({ lastRun: new Date().toISOString() }) + '\n')
   } else {
     const { check } = await import('./check.mjs')
     let bad = 0
