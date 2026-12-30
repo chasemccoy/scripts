@@ -1,6 +1,6 @@
 ---
 name: collections
-description: Search, read, update or add to Chase's collections, which are private archives of one author's, site's or subject's writing kept as Markdown on voyager's Warp Core drive. Robin Sloan is the first. Use when he asks what someone he collects has written or said ("find where Robin Sloan talks about…", "what has Sloan written on AI"), wants a saved newsletter or post opened, asks whether a collection is up to date, or wants to start a new one ("archive everything by…"). For saving a single web page, use archive-webpage instead.
+description: Search, read, update or add to Chase's collections, which are private archives of one author's, site's or subject's writing kept as Markdown on voyager's Warp Core drive. There are two so far: Robin Sloan and Frank Chimero. Use when Chase asks what someone he collects has written or said ("find where Robin Sloan talks about…", "what has Chimero written on the web"), wants a saved newsletter or post opened, asks whether a collection is up to date, or wants to start a new one ("archive everything by…"). For saving a single web page, use archive-webpage instead.
 allowed-tools: Bash, Read, Write, Edit
 ---
 
@@ -15,6 +15,10 @@ On voyager (`whoami` says `voyager`), work on the folder directly. From the MacB
 ```sh
 ls /Volumes/Warp\ Core/archives/*/collection.json      # which collections exist
 ```
+
+- `robin-sloan`: their sites, Snarkmarket, newsletters and pieces published elsewhere.
+- `frank-chimero`: the essays still on frankchimero.com, the blog posts since taken down, *The Shape of Design*, newsletters
+  and a few pieces published elsewhere.
 
 `archives` also has older folders that aren't collections (`archivebox`, `spotdl`). Leave those alone.
 
@@ -73,7 +77,8 @@ Make `/Volumes/Warp Core/archives/<name>/collection.json` and run `node update.m
 | `site` | Follows links through a website | `hosts`, `start`, `feeds`, `indexes` (pages to follow but not save), `exclude`, `content`, `date`, `remove` (CSS selectors), `require` (a pattern the HTML must have, such as a byline) |
 | `pages` | Saves a fixed list of pages once | `pages`, `content`, `date` |
 | `captures` | Pages gone from the web, from public web archives | `hosts`, `exclude`, `dates` (pairs of address part and date), `fallbackDate`, `movedTo`, `gone: true` if the site itself no longer exists |
-| `mail` | Newsletters in Apple Mail on voyager | `from` (exact addresses), `excludeSubjects`, `linkHosts` (the author's own sites), `base` (for emails with relative image addresses) |
+| `feed-captures` | Posts whose own pages were never archived, from archived copies of the site's full-text feed | `hosts`, `feed` (a pattern for the feed's address). Put it after `captures`, which has the real pages |
+| `mail` | Newsletters in Apple Mail on voyager | `from` (exact addresses), `listOnly` (mailing-list messages only, for an address the author also writes letters from), `oneCopy` (when a newsletter reached two of Chase's addresses), `excludeSubjects`, `linkHosts` (the author's own sites), `base` (for emails with relative image addresses) |
 
 `split` (`pages`, `start`, `end`, `link`, `heading`, `require`) pulls out posts that only survive on a page listing several. `once: true` is for a site that's finished, and reads it a single time. `dedupe: true` on a site merges pieces already saved from another source. Links in emails are followed too, which finds
 pages a site doesn't list.

@@ -10,7 +10,7 @@ import path from 'node:path'
 import { Assets, Items, readJson, write, today } from './lib.mjs'
 import { rebuildPages, updatePages, updateSite } from './web.mjs'
 import { mailHints, updateMail } from './mail.mjs'
-import { adoptEmails, fetchCapture, updateCaptures, updateFeedCaptures } from './captures.mjs'
+import { adoptEmails, copyOf, fetchCapture, updateCaptures, updateFeedCaptures } from './captures.mjs'
 import { writeIndexes } from './indexes.mjs'
 
 const ARCHIVES = process.env.COLLECTIONS_DIR ?? '/Volumes/Warp Core/archives'
@@ -38,8 +38,8 @@ for (const name of names) {
     assets.mirrors = config.assetMirrors
     // Sites that only web archives still have. Their old addresses may belong to someone else now, so they're never visited.
     assets.lost = new Set(config.sources.filter((s) => s.gone).flatMap((s) => s.hosts))
-    const copies = new Map(readJson(path.join(root, 'captures.json'), []).filter((c) => !/html/.test(c.mime)).map((c) => [c.url.replace(/^https?:/, ''), c]))
-    assets.archived = async (url) => { const c = copies.get(url.replace(/^https?:/, '')); return c && fetchCapture(c) }
+    const copies = readJson(path.join(root, 'captures.json'), []).filter((c) => !/html/.test(c.mime))
+    assets.archived = async (url) => { const c = copyOf(url, copies); return c && fetchCapture(c) }
     if (args.includes('--rebuild')) {
       for (const s of config.sources.filter((s) => s.type !== 'mail' && (!source || s.name === source))) log(`${s.name}: ${await rebuildPages(s, { items, assets, root, log })} pieces made again`)
       writeIndexes(root, config, items)

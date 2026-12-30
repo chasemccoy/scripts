@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Assets, Items, cleanText, contained, isListMachinery, makeViewable, parseDate, shingles, stripTracking, urlKey, frontmatter, write } from './lib.mjs'
-import { feedPosts, newest, payload } from './captures.mjs'
+import { copyOf, feedPosts, newest, payload, redirectTo } from './captures.mjs'
 import { readMessage, emlFrom, oneOfEach, place } from './mail.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'collections-'))
@@ -84,4 +84,15 @@ test('letters are told apart from mailings, and an email sent to two addresses c
   assert.equal((await readMessage(eml('List-Unsubscribe: <https://b.com/u>\r\n'))).bulk, true); assert.equal((await readMessage(eml(''))).bulk, false)
   const m = (date, text = 'same words') => ({ subject: 'Hi', text, date: new Date(date) })
   assert.equal(oneOfEach([m('2020-01-01'), m('2020-01-01T02:00'), m('2020-01-01T03:00', 'other words'), m('2020-02-01')]).length, 3)
+})
+test('a saved copy that only points to a new address is not a page', () => {
+  const at = (body) => redirectTo(`<html><head><meta http-equiv="refresh" content="0; url=/new/"></head><body>${body}</body></html>`, 'https://a.com/old/')
+  assert.equal(at('Redirecting...'), 'https://a.com/new/'); assert.equal(at('word '.repeat(50)), null)
+  assert.equal(redirectTo('<p>Short but real.</p>', 'https://a.com/old/'), null)
+})
+test('a lost stylesheet is replaced by the nearest version of it, and nothing else is', () => {
+  const copies = ['http://a.com/s.css?100', 'https://a.com/s.css?200', 'https://a.com/b.css?210', 'https://a.com/i.png?w=1'].map((url) => ({ url }))
+  assert.equal(copyOf('https://a.com/s.css?100', copies).url, 'http://a.com/s.css?100')
+  assert.equal(copyOf('https://a.com/s.css?190', copies).url, 'https://a.com/s.css?200')
+  assert.equal(copyOf('https://a.com/i.png?w=2', copies), undefined)
 })

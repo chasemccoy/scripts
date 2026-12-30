@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import * as cheerio from 'cheerio'
-import { readJson, stripTracking, today, urlKey } from './lib.mjs'
+import { readJson, stripTracking, today, urlKey, words } from './lib.mjs'
 import { rewriteHead, savePage } from './web.mjs'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -59,12 +59,28 @@ export async function updateCaptures(src, { items, assets, root, log }) {
     const body = await fetchCapture(c)
     stats.pages++
     if (!body) { stats.failed.push(`${c.url} (${NAMES[c.service]})`); continue }
+    const to = redirectTo(body.toString('utf8'), c.url)
+    if (to) { const r = items.byUrl(to); if (r) { (r.alsoAt ??= []).push(c.url); rewriteHead(r, root); items.save(r) } continue }
     const before = stats.added
     await savePage({ url: c.url, html: body.toString('utf8'), src: { ...src, published: src.dates?.find(([at]) => c.url.includes(at))?.[1] }, items, assets, root, stats, log, recovered: `${NAMES[c.service]}, ${day(c.timestamp)}` })
     if (stats.added > before) log(`recovered: ${items.byUrl(c.url).id}`)
   }
   for (const [old, url] of Object.entries(src.aliases ?? {})) { const r = items.byUrl(url); if (r && !items.byUrl(old)) { (r.alsoAt ??= []).push(old); rewriteHead(r, root); items.save(r) } }
   return stats
+}
+
+/** Where a page that only sends visitors on to a new address points, or null for a real page. */
+export function redirectTo(html, url) {
+  const $ = cheerio.load(html), to = $('meta[http-equiv=refresh i]').attr('content')?.match(/url\s*=\s*['"]?([^'"]+)/i)?.[1]
+  return to && words($('body').text()).length < 40 ? new URL(to, url).href : null
+}
+
+/** A saved copy of a file. Stylesheets often have a version number in the address, so failing the exact one, the nearest version. */
+export function copyOf(url, copies) {
+  const key = (u) => u.replace(/^https?:/, ''), exact = copies.findLast((c) => key(c.url) === key(url))
+  if (exact || !/\.css\?/.test(url)) return exact
+  const [path, version] = key(url).split('?'), far = (c) => Math.abs(Number(c.url.split('?')[1]) - Number(version))
+  return copies.filter((c) => key(c.url).split('?')[0] === path).sort((a, b) => (far(a) || 0) - (far(b) || 0))[0]
 }
 
 /** The posts in a saved copy of a site's feed, each as a page of its own. Feeds that only carry summaries are no use here. */
