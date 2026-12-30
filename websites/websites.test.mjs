@@ -5,6 +5,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { fingerprint } from './check.mjs'
 import { Copies, keyOf, pad, pictures, srcset } from './build.mjs'
 
 // A pretend Wayback Machine, so nothing here touches the real one.
@@ -51,6 +52,12 @@ test('no two pages share a picture name', () => {
   assert.equal(names.get('index.html'), 'home.jpg')
   assert.equal(names.get('2013/10/sunrise/index.html'), '2013-10-sunrise.jpg')
   assert.equal(new Set([...names.values()].map((n) => n.toLowerCase())).size, files.length)
+})
+test('notices when a saved site has changed, but not when only its list has', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'websites-')); t.after(() => fs.rmSync(d, { recursive: true }))
+  fs.writeFileSync(path.join(d, 'index.html'), 'a'); const before = fingerprint(d)
+  fs.writeFileSync(path.join(d, 'version.json'), '{}'); assert.equal(fingerprint(d), before)
+  fs.writeFileSync(path.join(d, 'index.html'), 'b'); assert.notEqual(fingerprint(d), before)
 })
 test('a version only takes pages from its own dates', () => {
   const c = new Copies([{ timestamp: '20180101000000', url: 'http://old.test/', status: '200', mime: 'text/html' }])

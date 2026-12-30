@@ -5,13 +5,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pictures } from './build.mjs'
-import { readJson, write } from './wayback.mjs'
+import { readJson, sha, write } from './wayback.mjs'
 
 const { chromium } = createRequire(path.join(process.env.AMBER_DIR ?? path.join(os.homedir(), 'Repositories/amber'), 'package.json'))('playwright')
+
+/** Changes when any saved file of the version does. */
+export function fingerprint(dir) {
+  const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.name !== 'version.json' && !e.name.startsWith('.')).map((e) => path.join(e.parentPath, e.name)).sort()
+  return sha(files.map((f) => `${path.relative(dir, f)} ${sha(fs.readFileSync(f))}`).join('\n'))
+}
 
 export async function check(dir, shots, log) {
   const version = readJson(path.join(dir, 'version.json')), { name, pages } = version, names = pictures(pages.map((p) => p.file)), browser = await chromium.launch(), out = [], todo = [...pages]
   fs.mkdirSync(shots, { recursive: true })
+  // A browser never draws a page exactly the same way twice, so pictures are only taken again when the saved site has changed.
+  const mark = path.join(shots, 'taken-of.txt'), now = fingerprint(dir), same = fs.existsSync(mark) && fs.readFileSync(mark, 'utf8').trim() === now
   const one = async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     for (let p; (p = todo.shift()); ) {
@@ -35,7 +43,8 @@ export async function check(dir, shots, log) {
           fontsUnprovided: [...families].filter((f) => !generic.test(f) && !faces.some((x) => x.family.replace(/["']/g, '').toLowerCase() === f.toLowerCase())),
         }
       }).catch((e) => ({ errors: e.message }))
-      await tab.screenshot({ path: path.join(shots, names.get(p.file)), type: 'jpeg', quality: 70 }).catch(() => {})
+      const picture = path.join(shots, names.get(p.file))
+      if (!same || !fs.existsSync(picture)) await tab.screenshot({ path: picture, type: 'jpeg', quality: 70 }).catch(() => {})
       out.push({ url: p.url, file: p.file, ...seen, outside: [...outside], failed: [...failed], errors })
       await tab.close()
     }
@@ -50,6 +59,7 @@ export async function check(dir, shots, log) {
   for (const f of fs.readdirSync(shots)) if (f.endsWith('.jpg') && !kept.has(f)) fs.rmSync(path.join(shots, f))
   for (const p of pages) p.picture = fs.existsSync(path.join(shots, names.get(p.file))) ? names.get(p.file) : null
   write(path.join(dir, 'version.json'), JSON.stringify(version, null, 1) + '\n')
+  write(mark, now + '\n')
   const count = (f) => out.filter(f).length, all = (k) => [...new Set(out.flatMap((p) => p[k] ?? []))]
   const bad = out.filter((p) => p.outside.length || p.failed.length || p.images?.length || p.lost || p.fontErrors?.length || !p.sheets)
   log(`${name}: ${out.length} pages opened, ${out.length - bad.length} complete. Without styles: ${count((p) => !p.sheets)}. With missing files: ${count((p) => p.lost || p.failed.length || p.images?.length)}. Reaching for the web: ${count((p) => p.outside.length)}.`)
