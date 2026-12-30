@@ -8,7 +8,8 @@ import test from 'node:test'
 import { fingerprint } from './check.mjs'
 import { gzipSync } from 'node:zlib'
 import { CommonCrawl } from './crawl.mjs'
-import { Copies, keyOf, pad, pictures, srcset } from './build.mjs'
+import { Copies, Version, keyOf, pad, pictures, srcset } from './build.mjs'
+import { LocalSite } from './local.mjs'
 
 // A pretend Wayback Machine, so nothing here touches the real one.
 const page = (body, head = '') => ['text/html', `<html><head><title>T</title><link rel="stylesheet" href="/s.css?ver=1">${head}</head><body>${body}</body></html>`]
@@ -127,6 +128,18 @@ test('reads a page from Common Crawl, and its styles from the live web', async (
     assert.equal((await c.fetch('20180520000000', `${base}/a.css`)).body.toString(), 'p{}')
   }
   assert.equal(asked, 2, 'a second run asks for nothing')
+})
+test('puts masks inside the styles, drops notes about JavaScript, and borrows files from other hosts', async (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'websites-')); t.after(() => fs.rmSync(d, { recursive: true }))
+  const put = (f, b) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), b) }
+  put('in/index.html', '<style>i{-webkit-mask-image:url("/m.svg");background:url(/m.svg)}</style><noscript>Turn on JavaScript.</noscript><noscript><img src="/m.svg"></noscript><img src="http://gone.invalid/x/pic.png">')
+  put('in/m.svg', '<svg/>'); put('source/_other/gone.invalid/x/pic.png', 'PIC')
+  const from = new LocalSite(d, path.join(d, 'in'), { host: 'old.test', at: '20190101000000' })
+  const r = await new Version({ site: { hosts: ['old.test'] }, v: { name: 'x', at: '2019', from: '2019', to: '2019-12-31' }, copies: new Copies(from.list()), wayback: from, out: path.join(d, 'out'), sources: [path.join(d, 'source')] }).build()
+  const html = fs.readFileSync(path.join(d, 'out/index.html'), 'utf8')
+  assert.match(html, /mask-image:url\("data:image\/svg\+xml;base64,PHN2Zy8\+"\)/); assert.match(html, /background:url\(_files\/m\.svg\)/)
+  assert.doesNotMatch(html, /Turn on/); assert.match(html, /<img src="_files\/m\.svg">/)
+  assert.equal(fs.readFileSync(path.join(d, 'out/_other/gone.invalid/x/pic.png'), 'utf8'), 'PIC'); assert.equal(r.borrowed.length, 1)
 })
 test('saves a snapshot of a site built from its source', async (t) => {
   const s = await setup(t), built = path.join(s.root, 'dist')

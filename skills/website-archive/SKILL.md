@@ -31,6 +31,14 @@ It allows few requests and blocks visitors who ask quickly, for hours. The comma
 at the first refusal (exit code 75) with everything kept. Then leave it for hours, not minutes. Don't shorten the gap, run it from
 two places, or look for a way around a block. Run it in the background: a first build of a site can take hours.
 
+## Common Crawl
+
+Another public archive, which allows far more requests. It keeps pages but almost no styles, fonts or images. Run
+`website-archive crawl <site> [from year] [to year]` once (about ten seconds for each of its crawls, so run it in the background), then
+give the version `"archive": "commoncrawl"` and build it as usual. Files it doesn't have are fetched from the live web, then looked for in
+the version's `sources`. There, a file from another host goes in `_other/<host>/`. Before setting dates, open pages from
+several months: a design can change more often than you'd think.
+
 ## From a repo's source
 
 Often better than the Wayback Machine, since nothing is missing. Check out the commit in a temporary folder, build it with the Node or Ruby

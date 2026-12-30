@@ -85,11 +85,11 @@ export class Version {
     write(path.join(this.out, rel), css ? await this.css(decode(got.body, got.type), url, path.dirname(rel)) : got.body)
     return rel
   }
-  /** The site's own source, for a file the Wayback Machine doesn't have. Always listed in the report. */
+  /** The site's own source, for a file nobody saved. Always listed in the report. */
   #borrow(url) {
-    if (!this.ours(url)) return null
     let p
-    try { p = decodeURIComponent(new URL(url).pathname) } catch { return null }
+    // Files from other hosts are looked for in _other/<host>.
+    try { const u = new URL(url); p = path.join(this.ours(url) ? '' : `_other/${u.host}`, decodeURIComponent(u.pathname)) } catch { return null }
     for (const dir of this.sources) {
       const f = path.join(dir, p)
       if (f.startsWith(dir + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) { this.borrowed.push({ url, from: f }); return { body: fs.readFileSync(f), type: '' } }
@@ -107,6 +107,8 @@ export class Version {
       out.set(ref, local ? encodeURI(path.relative(fromDir, local)) + hash : 'data:,')
     }
     return text.replace(/(url\(\s*["']?|@import\s+["'])([^'")\s]+)/g, (all, pre, ref) => (out.has(ref) ? pre + out.get(ref) : all))
+      // Browsers refuse to load a mask from a page opened as a file, and then hide what it covers, so masks go inside the styles.
+      .replace(/(mask(?:-image)?\s*:\s*url\()\s*["']?([^'")]+\.svg)["']?\s*\)/g, (all, pre, ref) => { const f = path.join(this.out, fromDir, decodeURI(ref)); return fs.existsSync(f) ? `${pre}"data:image/svg+xml;base64,${fs.readFileSync(f).toString('base64')}")` : all })
   }
   async page(url) {
     const c = this.copies.find(url, this.v, { strict: true })
@@ -125,7 +127,7 @@ export class Version {
     $('base').remove()
     $('script').each((_, e) => { const what = $(e).attr('src') ?? $(e).text(); if (!this.v.scripts || TRACKERS.test(what) || drop.some((r) => r.test(what))) $(e).remove() })
     $('link[rel~=preload], link[rel~=modulepreload], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=prefetch], link[rel=manifest], meta[http-equiv=Content-Security-Policy], meta[http-equiv=refresh]').remove()
-    if (!this.v.scripts) $('noscript').each((_, e) => { TRACKERS.test($(e).html()) ? $(e).remove() : $(e).replaceWith($(e).html().replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')) })
+    if (!this.v.scripts) $('noscript').each((_, e) => { TRACKERS.test($(e).html()) || !/&lt;|</.test($(e).html()) ? $(e).remove() : $(e).replaceWith($(e).html().replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')) })
     for (const e of $('img, source, video, audio, track, embed, object[data], input[type=image], script[src], image, use, link[rel~=stylesheet], link[rel~=icon], link[rel~=apple-touch-icon], link[rel~=apple-touch-icon-precomposed], body[background], table[background], td[background]').toArray()) {
       const $e = $(e)
       if (TRACKERS.test($e.attr('src') ?? '')) { $e.remove(); continue }
