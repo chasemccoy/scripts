@@ -5,7 +5,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { Copies, keyOf, pad, srcset } from './build.mjs'
+import { Copies, keyOf, pad, pictures, srcset } from './build.mjs'
 
 // A pretend Wayback Machine, so nothing here touches the real one.
 const page = (body, head = '') => ['text/html', `<html><head><title>T</title><link rel="stylesheet" href="/s.css?ver=1">${head}</head><body>${body}</body></html>`]
@@ -46,6 +46,12 @@ test('reads srcset with and without spaces', () => {
   assert.deepEqual(srcset('/a.png 350w,/b.png 700w, /c,d.png 2x'), [['/a.png', '350w'], ['/b.png', '700w'], ['/c,d.png', '2x']])
   assert.deepEqual(srcset('/a.png'), [['/a.png', undefined]])
 })
+test('no two pages share a picture name', () => {
+  const long = 'a'.repeat(120), files = ['index.html', 'home/index.html', `${long}1/index.html`, `${long}2/index.html`, 'Post/index.html', 'post/index.html', '2013/10/sunrise/index.html'], names = pictures(files)
+  assert.equal(names.get('index.html'), 'home.jpg')
+  assert.equal(names.get('2013/10/sunrise/index.html'), '2013-10-sunrise.jpg')
+  assert.equal(new Set([...names.values()].map((n) => n.toLowerCase())).size, files.length)
+})
 test('a version only takes pages from its own dates', () => {
   const c = new Copies([{ timestamp: '20180101000000', url: 'http://old.test/', status: '200', mime: 'text/html' }])
   assert.equal(c.find('http://old.test/', { at: '20140101000000', from: '20130101000000', to: '20150101000000' }, { strict: true }), null)
@@ -69,8 +75,12 @@ test('builds a version that stands on its own', async (t) => {
 test('running it again asks for nothing', async (t) => {
   const s = await setup(t)
   await s.run('build', 'old')
-  const n = s.asked.length, before = s.read('index.html')
+  fs.mkdirSync(path.join(s.root, 'screenshots/2014'), { recursive: true }); fs.writeFileSync(path.join(s.root, 'screenshots/2014/home.jpg'), '')
   await s.run('build', 'old')
+  const n = s.asked.length, before = s.read('index.html'), version = s.read('version.json')
+  assert.deepEqual(JSON.parse(version).pages.map((p) => p.picture), ['home.jpg', null])
+  await s.run('build', 'old')
+  assert.equal(s.read('version.json'), version)
   assert.equal(s.asked.length, n)
   assert.equal(s.read('index.html'), before)
 })

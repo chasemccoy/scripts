@@ -30,6 +30,13 @@ const push = (m, k, v) => (m.has(k) ? m.get(k).push(v) : m.set(k, [v]))
 /** The addresses and sizes in a srcset, including minified ones with no space after the comma. */
 export const srcset = (s) => [...s.matchAll(/(\S*[^,\s])(?:\s+([\d.]+[wxh]))?\s*(?:,|$)/g)].map((m) => [m[1], m[2]])
 
+/** The name of each page's picture. Long names are cut, and pages whose names would then be the same (to a disk that ignores case) get a code. */
+export function pictures(files) {
+  const name = (f) => (f.replace(/\/?index\.html$/, '').replace(/[^\w.-]+/g, '-') || 'home').slice(0, 100), count = new Map()
+  for (const f of files) { const k = name(f).toLowerCase(); count.set(k, (count.get(k) ?? 0) + 1) }
+  return new Map(files.map((f) => [f, `${name(f)}${f !== 'index.html' && count.get(name(f).toLowerCase()) > 1 ? `-${sha(f).slice(0, 8)}` : ''}.jpg`]))
+}
+
 export function decode(body, type) {
   const label = (type.match(/charset=["']?([\w-]+)/i) ?? body.subarray(0, 2048).toString('latin1').match(/charset=["']?([\w-]+)/i))?.[1] ?? 'utf-8'
   try { return new TextDecoder(label).decode(body) } catch { return body.toString('utf8') }
@@ -38,8 +45,8 @@ export function decode(body, type) {
 const EXT = { 'text/css': '.css', 'application/javascript': '.js', 'text/javascript': '.js', 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/webp': '.webp', 'font/woff2': '.woff2', 'font/woff': '.woff' }
 
 export class Version {
-  constructor({ site, v, copies, wayback, out, sources = [], log = () => {} }) {
-    Object.assign(this, { site, copies, wayback, out, sources, log, assets: new Map(), pages: new Map(), missing: new Map(), borrowed: [], drift: [] })
+  constructor({ site, v, copies, wayback, out, shots, sources = [], log = () => {} }) {
+    Object.assign(this, { site, copies, wayback, out, shots, sources, log, assets: new Map(), pages: new Map(), missing: new Map(), borrowed: [], drift: [] })
     this.v = { ...v, at: pad(v.at), from: pad(v.from), to: pad(v.to).replace(/000000$/, '235959') }
     this.hosts = new Set(site.hosts.map((h) => h.replace(/^www\d?\./, '')))
   }
@@ -166,7 +173,8 @@ export class Version {
       }
       write(path.join(this.out, p.rel), p.$.html())
     }
-    const report = { name: this.v.name, built: this.v.built, label: this.v.label, about: this.v.about, at: this.v.at, from: this.v.from, to: this.v.to, pages: [...this.pages.values()].map(({ url, timestamp, rel, title }) => ({ url, timestamp, file: rel, title })), files: [...this.assets.values()].filter(Boolean).length, missing: Object.fromEntries(this.missing), borrowed: this.borrowed.map(({ url, from }) => ({ url, from: path.basename(path.dirname(from)) + '/' + path.basename(from) })), drift: this.drift }
+    const names = pictures([...this.pages.values()].map((p) => p.rel)), picture = (f) => (this.shots && fs.existsSync(path.join(this.shots, names.get(f))) ? names.get(f) : null)
+    const report = { name: this.v.name, built: this.v.built, label: this.v.label, about: this.v.about, at: this.v.at, from: this.v.from, to: this.v.to, pages: [...this.pages.values()].map(({ url, timestamp, rel, title }) => ({ url, timestamp, file: rel, title, picture: picture(rel) })), files: [...this.assets.values()].filter(Boolean).length, missing: Object.fromEntries(this.missing), borrowed: this.borrowed.map(({ url, from }) => ({ url, from: path.basename(path.dirname(from)) + '/' + path.basename(from) })), drift: this.drift }
     write(path.join(this.out, 'version.json'), JSON.stringify(report, null, 1) + '\n')
     return report
   }

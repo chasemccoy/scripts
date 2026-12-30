@@ -54,7 +54,7 @@ try {
       // Built to the side and swapped in, so a run that's refused half way leaves the last good one alone.
       const out = path.join(root, 'versions', v.name), next = path.join(root, 'versions', `.${v.name}.next`)
       fs.rmSync(next, { recursive: true, force: true })
-      const r = await new Version({ site, v, copies: have, wayback: from, out: next, log, sources: (v.sources ?? []).map((s) => path.join(root, 'source', s)) }).build()
+      const r = await new Version({ site, v, copies: have, wayback: from, out: next, shots: path.join(root, 'screenshots', v.name), log, sources: (v.sources ?? []).map((s) => path.join(root, 'source', s)) }).build()
       if (!r.pages.length) { log(`${v.name}: no pages found, nothing saved`); fs.rmSync(next, { recursive: true, force: true }); continue }
       fs.rmSync(out, { recursive: true, force: true }); fs.renameSync(next, out)
       log(`${v.name}: ${r.pages.length} pages, ${r.files} files, ${Object.keys(r.missing).length} missing, ${r.borrowed.length} from the site's own source`)
